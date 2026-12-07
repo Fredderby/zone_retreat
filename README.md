@@ -149,7 +149,7 @@ docker compose up -d --build
 docker compose exec app npm run seed:admin -- --email admin@example.org --password "A-SECURE-12+-CHAR-PASSWORD" --name "Super Admin"
 ```
 
-Open **http://localhost:3013**. Compose connects to the MySQL server configured by `DB_HOST` and `DB_PORT` in `.env`, keeps application `storage/` in a named volume, and reads the database credentials plus `NEXTAUTH_SECRET` from `.env`. When the app is behind a reverse proxy, set `NEXTAUTH_URL` to the public HTTPS origin (for example `https://zone.dclmgh-report.com`) and `TRUST_PROXY=true`. Run `docker compose logs -f app` if startup fails; press `docker compose down` to stop without deleting stored files.
+Open **http://localhost:3013**. Compose connects to the MySQL server configured by `DB_HOST` and `DB_PORT` in `.env`, keeps application `storage/` in a named volume, and reads the database credentials plus `NEXTAUTH_SECRET` from `.env`. Behind a reverse proxy, NextAuth derives the public origin from forwarded headers; optionally set `NEXTAUTH_URL` to pin the public HTTPS origin (for example `https://zone.dclmgh-report.com`) and set `TRUST_PROXY=true`. Run `docker compose logs -f app` if startup fails; press `docker compose down` to stop without deleting stored files.
 
 ### Scripts
 

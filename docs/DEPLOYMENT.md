@@ -60,7 +60,7 @@ docker compose up -d --build
 docker compose exec app npm run seed:admin -- --email admin@example.org --password "$SECURE_TEMPORARY_PASSWORD" --name "Super Admin"
 ```
 
-Open `http://localhost:3013` (or set `NEXTAUTH_URL` to the final HTTPS origin in `.env`). Compose reads `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `NEXTAUTH_SECRET`, and other app settings from `.env`. Behind a reverse proxy set `NEXTAUTH_URL="https://your.domain"` and `TRUST_PROXY="true"`, and forward the `Host`, `X-Forwarded-Host` and `X-Forwarded-Proto` headers. To stop without deleting uploaded/backup files use `docker compose down`; add `-v` only when intentionally removing the application storage volume.
+Open `http://localhost:3013` (or set `NEXTAUTH_URL` to the final HTTPS origin in `.env`). Compose reads `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `NEXTAUTH_SECRET`, and other app settings from `.env`. Behind a reverse proxy, NextAuth uses the forwarded host automatically; setting `NEXTAUTH_URL="https://your.domain"` and `TRUST_PROXY="true"` pins the public origin, and the proxy must forward `Host`, `X-Forwarded-Host` and `X-Forwarded-Proto`. To stop without deleting uploaded/backup files use `docker compose down`; add `-v` only when intentionally removing the application storage volume.
 
 ## 6. Scheduled backups
 
