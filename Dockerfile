@@ -18,7 +18,7 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     DB_PASSWORD=build \
     DB_NAME=retreat \
     NEXTAUTH_SECRET=build-only-placeholder \
-    NEXTAUTH_URL=http://localhost:3003
+    NEXTAUTH_URL=http://localhost:3013
 RUN npx prisma generate
 RUN npm run build
 
@@ -27,7 +27,7 @@ WORKDIR /app
 RUN apk add --no-cache libc6-compat openssl
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
-    PORT=3003
+    PORT=3013
 COPY --from=builder /app/package.json /app/package-lock.json ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/.next ./.next
@@ -45,7 +45,7 @@ COPY --from=builder /app/instrumentation.ts ./instrumentation.ts
 COPY --from=builder /app/docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x ./docker-entrypoint.sh \
     && mkdir -p storage/uploads storage/backups storage/reports \
-    && chown -R node:node /app
+    && chown -R node:node /app/.next /app/storage
 USER node
-EXPOSE 3003
+EXPOSE 3013
 ENTRYPOINT ["./docker-entrypoint.sh"]

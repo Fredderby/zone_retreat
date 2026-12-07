@@ -45,22 +45,22 @@ Use at least 12 characters. Remove seed secrets after first bootstrap. Sign in, 
 ## 5. Run
 
 ```bash
-npm start -- --port 3003   # after npm run build
-# or process manager: node_modules/.bin/next start -p 3003
+npm start -- --port 3013   # after npm run build
+# or process manager: node_modules/.bin/next start -p 3013
 ```
 
 For Vercel/serverless ensure `DATABASE_URL`/`DB_*`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `CRON_SECRET` are project secrets. **Persistent local `storage/` backups are not reliable on ephemeral serverless.** Use a persistent VM/container or adapt `lib/backup/storage.ts` to protected S3-compatible storage (not public); encrypted-at-rest + signed short-lived authorised downloads. This repo's controlled restore currently expects a persistent server-local backups directory.
 
-### Docker (port 3003)
+### Docker (port 3013)
 
-The included `Dockerfile` and `docker-compose.yml` publish the app on port **3003**. The entrypoint applies `prisma migrate deploy` before starting Next.js, and Compose keeps MySQL data and `storage/` in named volumes.
+The included `Dockerfile` and `docker-compose.yml` publish the app on port **3013**. The entrypoint applies `prisma migrate deploy` before starting Next.js, and Compose keeps MySQL data and `storage/` in named volumes.
 
 ```bash
 docker compose up -d --build
 docker compose exec app npm run seed:admin -- --email admin@example.org --password "$SECURE_TEMPORARY_PASSWORD" --name "Super Admin"
 ```
 
-Open `http://localhost:3003` (or set `NEXTAUTH_URL` to the final HTTPS origin in `.env`). Compose reads `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `NEXTAUTH_SECRET`, and other app settings from `.env`. To stop without deleting data use `docker compose down`; add `-v` only when intentionally removing the database volume.
+Open `http://localhost:3013` (or set `NEXTAUTH_URL` to the final HTTPS origin in `.env`). Compose reads `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `NEXTAUTH_SECRET`, and other app settings from `.env`. To stop without deleting data use `docker compose down`; add `-v` only when intentionally removing the database volume.
 
 ## 6. Scheduled backups
 

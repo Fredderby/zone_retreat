@@ -7,14 +7,14 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 30_000 },
   use: {
-    baseURL: "http://127.0.0.1:3003",
+    baseURL: "http://127.0.0.1:3013",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: "npm run dev",
-    url: "http://127.0.0.1:3003",
+    url: "http://127.0.0.1:3013",
     reuseExistingServer: true,
     timeout: 180_000,
   },

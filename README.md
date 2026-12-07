@@ -97,7 +97,7 @@ Authentication + operations:
 
 ```dotenv
 NEXTAUTH_SECRET="GENERATE_A_SECURE_SECRET"   # or SECRET_KEY
-NEXTAUTH_URL="http://localhost:3003"
+NEXTAUTH_URL="http://localhost:3013"
 SECRET_KEY="GENERATE_A_SECURE_SECRET"
 CRON_SECRET="GENERATE_A_SECURE_SECRET"
 SEED_ADMIN_EMAIL="admin@example.com"
@@ -131,25 +131,25 @@ Alternatively set `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME` i
 ## Run
 
 ```bash
-npm run dev          # http://localhost:3003
+npm run dev          # http://localhost:3013
 npm run build
-npm start            # http://localhost:3003
+npm start            # http://localhost:3013
 npm run typecheck
 npm run db:check
 ```
 
 Sign in at `/login`. Unauthenticated registration data is not publicly exposed.
 
-## Docker (port 3003)
+## Docker (port 3013)
 
-The repository includes a `Dockerfile`, `docker-compose.yml`, and an entrypoint that applies Prisma migrations before starting Next.js. The app listens on **3003** in the container and is published as **3003** on the host.
+The repository includes a `Dockerfile`, `docker-compose.yml`, and an entrypoint that applies Prisma migrations before starting Next.js. The app listens on **3013** in the container and is published as **3013** on the host.
 
 ```bash
 docker compose up -d --build
 docker compose exec app npm run seed:admin -- --email admin@example.org --password "A-SECURE-12+-CHAR-PASSWORD" --name "Super Admin"
 ```
 
-Open **http://localhost:3003**. Compose starts MySQL 8.4 alongside the app, keeps database files and `storage/` in named volumes, and reads the database credentials plus `NEXTAUTH_SECRET` from `.env`. Run `docker compose logs -f app` if startup fails; press `docker compose down` to stop without deleting data.
+Open **http://localhost:3013**. Compose starts MySQL 8.4 alongside the app, keeps database files and `storage/` in named volumes, and reads the database credentials plus `NEXTAUTH_SECRET` from `.env`. Run `docker compose logs -f app` if startup fails; press `docker compose down` to stop without deleting data.
 
 ### Scripts
 
