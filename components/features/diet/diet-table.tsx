@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, LoaderCircle, Search } from "lucide-react";
 import { dietLabel } from "@/lib/diet-labels";
+import { queryKeys } from "@/lib/query/keys";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { DietDetail } from "./diet-detail";
 
@@ -17,7 +18,7 @@ function Badge({ status }: { status: TriState }) { const tone = status === "REPO
 export function DietTable() {
   const [search, setSearch] = useState(""); const [filters, setFilters] = useState(empty); const [page, setPage] = useState(1); const [expanded, setExpanded] = useState<string | null>(null); const pageSize = 30;
   const params = useMemo(() => { const p = new URLSearchParams({ page: String(page), pageSize: String(pageSize) }); if (search) p.set("q", search); for (const [key, value] of Object.entries(filters)) if (value) p.set(key, value); return p.toString(); }, [search, filters, page]);
-  const query = useQuery({ queryKey: ["diet", params], queryFn: async () => { const r = await fetch(`/api/diet?${params}`); if (!r.ok) throw new Error("Could not load dietary data"); return r.json(); } });
+  const query = useQuery({ queryKey: [...queryKeys.diet, params], queryFn: async () => { const r = await fetch(`/api/diet?${params}`); if (!r.ok) throw new Error("Could not load dietary data"); return r.json(); } });
   const rows: DietRow[] = query.data?.rows ?? []; const total = query.data?.total ?? 0; const summary = query.data?.summary ?? { foodAllergies: 0, dietaryRestrictions: 0, accommodationNeeds: 0, specialAssistance: 0 };
   const filterOptions = query.data?.filters ?? {}; // filters are populated below from shared registration filters
   const sharedFilters = useQuery({ queryKey: ["registration-filters"], queryFn: async () => { const r = await fetch("/api/registrations/filters"); return r.json(); } });

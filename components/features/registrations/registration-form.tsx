@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { invalidateFor } from "@/lib/query/keys";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LoaderCircle, Pencil } from "lucide-react";
 import { useForm, type Resolver } from "react-hook-form";
@@ -42,12 +43,7 @@ export function RegistrationForm({ id, initialValues }: { id: string; initialVal
       const response = await fetch(`/api/registrations/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values satisfies RegistrationEditInput) });
       if (!response.ok) throw new Error("Could not save registration.");
       toast.success("Registration updated.");
-      await queryClient.invalidateQueries({ queryKey: ["registrations"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      await queryClient.invalidateQueries({ queryKey: ["analytics"] });
-      await queryClient.invalidateQueries({ queryKey: ["verification"] });
-      await queryClient.invalidateQueries({ queryKey: ["diet"] });
-      router.refresh();
+      await invalidateFor("edit", queryClient); router.refresh();
     } catch { toast.error("Could not save registration."); }
     finally { setSaving(false); }
   };

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, LoaderCircle } from "lucide-react";
 import { BarDistributionChart } from "@/components/features/dashboard/charts";
 import { Skeleton } from "@/components/ui/skeleton";
+import { queryKeys } from "@/lib/query/keys";
 import type { AnalyticsReport } from "@/lib/analytics/breakdowns";
 
 type FilterOptions = { regions: string[]; districts: string[]; ageGroups: string[] };
@@ -16,7 +17,7 @@ const labels: Record<FilterKey, string> = { region: "Region", district: "Distric
 export function AnalyticsClient() {
   const [filters, setFilters] = useState(emptyFilters);
   const queryString = useMemo(() => { const p = new URLSearchParams(); for (const key of keys) if (filters[key]) p.set(key, filters[key]); return p.toString(); }, [filters]);
-  const query = useQuery({ queryKey: ["analytics", queryString], queryFn: async () => { const r = await fetch(`/api/analytics?${queryString}`); if (!r.ok) throw new Error("Could not load analytics"); return r.json() as Promise<AnalyticsReport>; } });
+  const query = useQuery({ queryKey: [...queryKeys.analytics, queryString], queryFn: async () => { const r = await fetch(`/api/analytics?${queryString}`); if (!r.ok) throw new Error("Could not load analytics"); return r.json() as Promise<AnalyticsReport>; } });
   const options = useQuery({ queryKey: ["registration-filters"], queryFn: async () => { const r = await fetch("/api/registrations/filters"); return r.json() as Promise<FilterOptions>; } });
 
   const setFilter = (key: FilterKey, value: string) => setFilters((f) => ({ ...f, [key]: value }));

@@ -40,7 +40,7 @@ export function registrationWhere(params: ListParams): Prisma.RegistrationWhereI
       { whatsappRaw: { contains: q } },
     ];
   }
-  if (params.gender) where.gender = params.gender as Prisma.RegistrationWhereInput["gender"];
+  if (params.gender) { const gender = params.gender.trim().toUpperCase(); where.gender = (gender === "FEMALE" || gender === "F" ? "FEMALE" : gender === "MALE" || gender === "M" ? "MALE" : gender) as Prisma.RegistrationWhereInput["gender"]; }
   if (params.ageGroup) where.ageGroup = { equals: params.ageGroup };
   if (params.region) where.normalizedRegionGroup = normalizedCategory(params.region) ?? undefined;
   if (params.district) where.normalizedDistrict = normalizedCategory(params.district) ?? undefined;

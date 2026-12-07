@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, CheckCircle2, Clock3, LoaderCircle, RotateCcw, Search, Users } from "lucide-react";
 import { toast } from "sonner";
+import { invalidateFor, queryKeys } from "@/lib/query/keys";
 
 export type VerificationRow = {
   id: string; registrationCode: string; fullNameRaw: string; gender: string; contactRaw: string | null; whatsappRaw: string | null;
@@ -13,9 +14,7 @@ export type VerificationRow = {
 type Summary = { total: number; verified: number; unverified: number; percentage: number };
 type FilterOptions = { regions: string[]; districts: string[]; assemblies: string[] };
 
-async function invalidate(queryClient: ReturnType<typeof useQueryClient>) {
-  await Promise.all(["verification", "dashboard", "analytics", "registrations", "diet"].map((queryKey) => queryClient.invalidateQueries({ queryKey: [queryKey] })));
-}
+async function invalidate(queryClient: ReturnType<typeof useQueryClient>, event: "verify" | "reverse" = "verify") { await invalidateFor(event, queryClient); }
 
 export function VerificationTable({ compact = false }: { compact?: boolean }) {
   const queryClient = useQueryClient();
@@ -33,7 +32,7 @@ export function VerificationTable({ compact = false }: { compact?: boolean }) {
 
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize), ...(search ? { q: search } : {}), ...(region ? { region } : {}), ...(district ? { district } : {}), ...(assembly ? { assembly } : {}), ...(verificationStatus ? { verificationStatus } : {}) });
   const queryString = params.toString();
-  const query = useQuery({ queryKey: ["verification", queryString], queryFn: async () => { const r = await fetch(`/api/verification?${queryString}`); if (!r.ok) throw new Error("Could not load verification"); return r.json(); } });
+  const query = useQuery({ queryKey: [...queryKeys.verification, queryString], queryFn: async () => { const r = await fetch(`/api/verification?${queryString}`); if (!r.ok) throw new Error("Could not load verification"); return r.json(); } });
   const rows: VerificationRow[] = query.data?.rows ?? [];
   const summary: Summary = query.data?.summary ?? { total: 0, verified: 0, unverified: 0, percentage: 0 };
   const total = query.data?.total ?? 0;
@@ -41,7 +40,7 @@ export function VerificationTable({ compact = false }: { compact?: boolean }) {
 
   async function markVerified(row: VerificationRow) {
     setBusy(true);
-    try { const response = await fetch(`/api/verification/${row.id}`, { method: "POST" }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.error ?? "Could not verify registration."); toast.success(`${row.fullNameRaw} marked as verified.`); setConfirming(null); await invalidate(queryClient); }
+    try { const response = await fetch(`/api/verification/${row.id}`, { method: "POST" }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.error ?? "Could not verify registration."); toast.success(`${row.fullNameRaw} marked as verified.`); setConfirming(null); await invalidate(queryClient, "verify"); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Could not verify registration."); }
     finally { setBusy(false); }
   }
@@ -49,7 +48,7 @@ export function VerificationTable({ compact = false }: { compact?: boolean }) {
   async function reverse(row: VerificationRow) {
     if (reason.trim().length < 5) { toast.error("A reversal reason of at least 5 characters is required."); return; }
     setBusy(true);
-    try { const response = await fetch(`/api/verification/${row.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason }) }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.error ?? "Could not reverse verification."); toast.success("Verification reversed; audit reason recorded."); setReversing(null); setReason(""); await invalidate(queryClient); }
+    try { const response = await fetch(`/api/verification/${row.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason }) }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.error ?? "Could not reverse verification."); toast.success("Verification reversed; audit reason recorded."); setReversing(null); setReason(""); await invalidate(queryClient, "reverse"); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Could not reverse verification."); }
     finally { setBusy(false); }
   }

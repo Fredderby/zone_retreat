@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, FileSpreadsheet, LoaderCircle, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
+import { invalidateFor } from "@/lib/query/keys";
 import { PreviewTable } from "./preview-table";
 
 const steps = ["Select", "Preview", "Column validation", "Duplicate check", "Confirm", "Summary"];
@@ -39,6 +41,7 @@ export function ImportWizard() {
   const [error, setError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const queryClient = useQueryClient();
 
   useEffect(() => { setHydrated(true); }, []);
 
@@ -82,8 +85,7 @@ export function ImportWizard() {
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "Import failed.");
-      setResult(body); setStep(6);
-      toast.success("Import completed.");
+      setResult(body); setStep(6); await invalidateFor("import", queryClient); toast.success("Import completed.");
     } catch (err) { setError(err instanceof Error ? err.message : "Import failed."); }
     finally { setBusy(false); }
   }

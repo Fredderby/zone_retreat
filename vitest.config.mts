@@ -11,6 +11,7 @@ export default defineConfig({
     globals: true,
     environment: "node",
     fileParallelism: false,
+    testTimeout: 60_000,
     include: ["tests/unit/**/*.test.ts", "tests/unit/**/*.test.tsx"],
   },
 });

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { invalidateFor } from "@/lib/query/keys";
 import { KeyRound, LoaderCircle, UserPlus, UserRoundX } from "lucide-react";
 
 type UserRow = {
@@ -22,6 +24,7 @@ export function UsersClient({ users: initial }: { users: UserRow[] }) {
   const [newUser, setNewUser] = useState({ name: "", email: "", password: "", role: "VIEWER" });
   const [tokenFor, setTokenFor] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   async function refresh() {
     const response = await fetch("/api/users");
@@ -41,7 +44,7 @@ export function UsersClient({ users: initial }: { users: UserRow[] }) {
     if (response.ok) {
       setMessage("User created.");
       setNewUser({ name: "", email: "", password: "", role: "VIEWER" });
-      await refresh();
+      await invalidateFor("user", queryClient); await refresh();
     } else setMessage("Could not create user. Check the details and try again.");
   }
 
@@ -54,7 +57,7 @@ export function UsersClient({ users: initial }: { users: UserRow[] }) {
     });
     setBusy(false);
     setMessage(response.ok ? "User updated." : "Could not update user.");
-    if (response.ok) await refresh();
+    if (response.ok) { await invalidateFor("user", queryClient); await refresh(); }
   }
 
   async function issueToken(id: string) {
@@ -67,8 +70,7 @@ export function UsersClient({ users: initial }: { users: UserRow[] }) {
     setBusy(false);
     if (response.ok) {
       const body = await response.json();
-      setToken(body.token);
-      setTokenFor(id);
+      setToken(body.token); setTokenFor(id); await invalidateFor("user", queryClient);
     } else setMessage("Could not issue a reset token.");
   }
 

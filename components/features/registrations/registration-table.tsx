@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query/keys";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, LoaderCircle, Search } from "lucide-react";
 
 type RegistrationRow = { [key: string]: string | number | boolean | null };
@@ -30,6 +31,7 @@ export function RegistrationTable() {
 
   useEffect(() => { setSearch(current.q ?? ""); }, [current.q]);
   useEffect(() => {
+    if (search === (current.q ?? "")) return; // mounting must preserve page + active filters
     const timer = window.setTimeout(() => { setParam("q", search); }, 350);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -43,7 +45,7 @@ export function RegistrationTable() {
   }
 
   const query = useQuery({
-    queryKey: ["registrations", queryString],
+    queryKey: [...queryKeys.registrations, queryString],
     queryFn: async () => { const r = await fetch(`/api/registrations?${queryString}`); if (!r.ok) throw new Error("Could not load registrations"); return r.json(); },
   });
   const options = useQuery({ queryKey: ["registration-filters"], queryFn: async () => { const r = await fetch("/api/registrations/filters"); return r.json() as Promise<FilterOptions>; } });

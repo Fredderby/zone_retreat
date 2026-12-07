@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DatabaseBackup, Download, LoaderCircle, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { invalidateFor, queryKeys } from "@/lib/query/keys";
 
 type Backup = { id: string; fileName: string; createdAt: string; sizeBytes: number; status: string; createdById: string; administrator?: string | null; type: string; checksumSha256?: string | null };
 function size(bytes: number) { if (!bytes) return "0 B"; const units = ["B", "KB", "MB", "GB"]; const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024))); return `${(bytes / 1024 ** i).toFixed(1)} ${units[i]}`; }
@@ -14,7 +15,7 @@ export function BackupList() {
   const [restoreFor, setRestoreFor] = useState<Backup | null>(null);
   const [restorePhrase, setRestorePhrase] = useState("");
   const [busy, setBusy] = useState(false);
-  const query = useQuery({ queryKey: ["backups"], queryFn: async () => { const r = await fetch("/api/backups"); if (!r.ok) throw new Error("Could not load backups"); return r.json() as Promise<Backup[]>; } });
+  const query = useQuery({ queryKey: queryKeys.backups, queryFn: async () => { const r = await fetch("/api/backups"); if (!r.ok) throw new Error("Could not load backups"); return r.json() as Promise<Backup[]>; } });
   const backups = query.data ?? [];
 
   async function restore(backup: Backup) {
@@ -22,13 +23,13 @@ export function BackupList() {
     try {
       const response = await fetch("/api/backups/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: backup.id, confirmation: restorePhrase }) });
       const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.error ?? "Restore failed.");
-      toast.success("Restore completed. A safety backup was created first."); setRestoreFor(null); setRestorePhrase(""); await queryClient.invalidateQueries();
+      toast.success("Restore completed. A safety backup was created first."); setRestoreFor(null); setRestorePhrase(""); await invalidateFor("restore", queryClient);
     } catch (error) { toast.error(error instanceof Error ? error.message : "Restore failed."); } finally { setBusy(false); }
   }
 
   async function createBackup() {
     setBusy(true);
-    try { const response = await fetch("/api/backups", { method: "POST" }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.error ?? "Backup failed."); toast.success("Backup created successfully."); setConfirming(false); await queryClient.invalidateQueries({ queryKey: ["backups"] }); }
+    try { const response = await fetch("/api/backups", { method: "POST" }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.error ?? "Backup failed."); toast.success("Backup created successfully."); setConfirming(false); await invalidateFor("backup", queryClient); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Backup failed."); } finally { setBusy(false); }
   }
 
@@ -68,3 +69,4 @@ export function BackupList() {
     </div>
   );
 }
+

@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, Filter, LoaderCircle, Search } from "lucide-react";
+import { invalidateFor } from "@/lib/query/keys";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -31,6 +33,7 @@ export function DuplicateReview() {
   const [status, setStatus] = useState("PENDING");
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<{ id: string; mode: "KEEP_AS_IS" | "NEW_NUMBER"; candidate: Candidate } | null>(null);
+  const queryClient = useQueryClient();
 
   const queryString = useMemo(() => {
     const p = new URLSearchParams({ page: String(page), pageSize: String(pageSize), status });
@@ -89,7 +92,7 @@ export function DuplicateReview() {
 
       <div className="mt-4 flex items-center justify-between text-sm text-slate-500"><span>{total} records</span><div className="flex gap-2"><button type="button" disabled={page === 1} onClick={() => setPage((p) => p - 1)} className="rounded border px-3 py-1 disabled:opacity-40">Previous</button><span>Page {page}</span><button type="button" disabled={page * pageSize >= total} onClick={() => setPage((p) => p + 1)} className="rounded border px-3 py-1 disabled:opacity-40">Next</button></div></div>
 
-      {dialog && <ReviewDialog key={dialog.id + dialog.mode} dialog={dialog} onClose={() => setDialog(null)} onResolved={async () => { setDialog(null); await load(); }} />}
+      {dialog && <ReviewDialog key={dialog.id + dialog.mode} dialog={dialog} onClose={() => setDialog(null)} onResolved={async () => { setDialog(null); await load(); await invalidateFor("review", queryClient); }} />}
     </div>
   );
 }
