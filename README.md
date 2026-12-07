@@ -149,7 +149,7 @@ docker compose up -d --build
 docker compose exec app npm run seed:admin -- --email admin@example.org --password "A-SECURE-12+-CHAR-PASSWORD" --name "Super Admin"
 ```
 
-Open **http://localhost:3013**. Compose starts MySQL 8.4 alongside the app, keeps database files and `storage/` in named volumes, and reads the database credentials plus `NEXTAUTH_SECRET` from `.env`. Run `docker compose logs -f app` if startup fails; press `docker compose down` to stop without deleting data.
+Open **http://localhost:3013**. Compose connects to the MySQL server configured by `DB_HOST` and `DB_PORT` in `.env`, keeps application `storage/` in a named volume, and reads the database credentials plus `NEXTAUTH_SECRET` from `.env`. Run `docker compose logs -f app` if startup fails; press `docker compose down` to stop without deleting stored files.
 
 ### Scripts
 

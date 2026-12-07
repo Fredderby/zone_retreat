@@ -53,14 +53,14 @@ For Vercel/serverless ensure `DATABASE_URL`/`DB_*`, `NEXTAUTH_SECRET`, `NEXTAUTH
 
 ### Docker (port 3013)
 
-The included `Dockerfile` and `docker-compose.yml` publish the app on port **3013**. The entrypoint applies `prisma migrate deploy` before starting Next.js, and Compose keeps MySQL data and `storage/` in named volumes.
+The included `Dockerfile` and `docker-compose.yml` publish the app on port **3013**. The entrypoint applies `prisma migrate deploy` before starting Next.js, and Compose connects to the MySQL server at `DB_HOST:DB_PORT` from `.env` while keeping `storage/` in a named volume.
 
 ```bash
 docker compose up -d --build
 docker compose exec app npm run seed:admin -- --email admin@example.org --password "$SECURE_TEMPORARY_PASSWORD" --name "Super Admin"
 ```
 
-Open `http://localhost:3013` (or set `NEXTAUTH_URL` to the final HTTPS origin in `.env`). Compose reads `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `NEXTAUTH_SECRET`, and other app settings from `.env`. To stop without deleting data use `docker compose down`; add `-v` only when intentionally removing the database volume.
+Open `http://localhost:3013` (or set `NEXTAUTH_URL` to the final HTTPS origin in `.env`). Compose reads `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `NEXTAUTH_SECRET`, and other app settings from `.env`. To stop without deleting uploaded/backup files use `docker compose down`; add `-v` only when intentionally removing the application storage volume.
 
 ## 6. Scheduled backups
 
