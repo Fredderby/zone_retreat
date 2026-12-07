@@ -1,0 +1,189 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { CheckCircle2, FileSpreadsheet, LoaderCircle, UploadCloud } from "lucide-react";
+import { toast } from "sonner";
+import { PreviewTable } from "./preview-table";
+
+const steps = ["Select", "Preview", "Column validation", "Duplicate check", "Confirm", "Summary"];
+
+type PreviewResponse = {
+  previewToken: string;
+  preview: { index: number; values: Record<string, string> }[];
+  validationCounts: { totalRows: number; validRows: number; invalidRows: number };
+  validationErrors: { index: number; errors: string[] }[];
+  mappedColumns: string[];
+  totalRows: number;
+  fileHash: string;
+  alreadyImported?: boolean;
+};
+
+type ImportSummary = {
+  totalRows: number;
+  imported: number;
+  exactDuplicates: number;
+  possibleDuplicates: number;
+  invalid: number;
+  importedAt: string;
+  administrator: string;
+};
+
+export function ImportWizard() {
+  const [step, setStep] = useState(1);
+  const [dragging, setDragging] = useState(false);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreviewResponse | null>(null);
+  const [duplicates, setDuplicates] = useState<{ exactDuplicates?: number; possibleDuplicates?: number } | null>(null);
+  const [result, setResult] = useState<ImportSummary | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    setBusy(true); setError(null); setFileName(file.name);
+    const form = new FormData();
+    form.append("file", file);
+    try {
+      const response = await fetch("/api/import/preview", { method: "POST", body: form });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? "Could not read this file.");
+      setPreview(body);
+      setStep(2);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not read this file.");
+      toast.error("Import failed safely. No records were changed.");
+    } finally { setBusy(false); }
+  }
+
+  async function checkDuplicates() {
+    if (!preview) return;
+    setBusy(true); setError(null);
+    try {
+      const response = await fetch(`/api/import/${preview.previewToken}/duplicates`, { method: "POST" });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? "Could not check duplicates.");
+      setDuplicates(body); setStep(4);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not check duplicates."); }
+    finally { setBusy(false); }
+  }
+
+  async function confirmImport() {
+    if (!preview) return;
+    setBusy(true); setError(null);
+    try {
+      const response = await fetch("/api/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ batchId: preview.previewToken }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? "Import failed.");
+      setResult(body); setStep(6);
+      toast.success("Import completed.");
+    } catch (err) { setError(err instanceof Error ? err.message : "Import failed."); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl px-1 py-2">
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Excel registration import</h1>
+        <p className="mt-1 text-sm text-slate-500">Upload .xlsx, .xls or CSV. Nothing is inserted until you confirm.</p>
+      </div>
+
+      <ol className="mb-6 flex flex-wrap gap-2">
+        {steps.map((label, i) => {
+          const n = i + 1;
+          return (
+            <li key={label} className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium ${step === n ? "bg-blue-600 text-white" : step > n ? "bg-green-50 text-green-700" : "bg-white text-slate-500"}`}>
+              <span className="flex h-5 w-5 items-center justify-center rounded-full border border-current text-[10px]">{step > n ? "✓" : n}</span>
+              {label}
+            </li>
+          );
+        })}
+      </ol>
+
+      {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
+
+      {step === 1 && (
+        <div
+          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => { e.preventDefault(); setDragging(false); void upload(e.dataTransfer.files[0]); }}
+          className={`rounded-2xl border-2 border-dashed bg-white p-10 text-center transition ${dragging ? "border-blue-500 bg-blue-50" : "border-slate-300"}`}
+        >
+          <UploadCloud className="mx-auto h-10 w-10 text-blue-600" />
+          <p className="mt-4 text-base font-semibold text-slate-800">Drop a registration workbook here</p>
+          <p className="mt-1 text-sm text-slate-500">.xlsx, .xls, .csv · maximum 10 MB · all 25 fields must be present</p>
+          <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#0b1f3a] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+            {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}
+            Select file
+          </button>
+          <input ref={inputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => void upload(e.target.files?.[0])} />
+        </div>
+      )}
+
+      {step > 1 && step < 6 && preview && (
+        <div className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          {fileName && <p className="text-sm font-medium text-slate-700">{fileName}</p>}
+
+          {step === 2 && <PreviewTable rows={preview.preview} />}
+
+          {step === 3 && (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="rounded-lg border border-slate-200 p-4"><p className="text-2xl font-semibold">25</p><p className="text-sm text-slate-500">mapped columns</p></div>
+              <div className="rounded-lg border border-green-200 bg-green-50 p-4"><p className="text-2xl font-semibold">{preview.validationCounts.validRows}</p><p className="text-sm text-green-700">valid rows</p></div>
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4"><p className="text-2xl font-semibold">{preview.validationCounts.invalidRows}</p><p className="text-sm text-amber-700">invalid rows</p></div>
+              {preview.validationErrors.slice(0, 12).map((v) => <div key={v.index} className="rounded-lg border border-red-200 p-3 text-xs text-red-700 sm:col-span-3">Row {v.index}: {v.errors.join(" ")}</div>)}
+            </div>
+          )}
+
+          {step === 4 && (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="rounded-lg bg-slate-50 p-4"><p className="text-2xl font-semibold">{duplicates?.exactDuplicates ?? "—"}</p><p className="text-sm text-slate-500">exact duplicates</p></div>
+              <div className="rounded-lg bg-amber-50 p-4"><p className="text-2xl font-semibold">{duplicates?.possibleDuplicates ?? "—"}</p><p className="text-sm text-amber-700">possible duplicates</p></div>
+              <div className="rounded-lg bg-green-50 p-4"><p className="text-2xl font-semibold">{preview.totalRows - (duplicates?.exactDuplicates ?? 0) - (duplicates?.possibleDuplicates ?? 0) - preview.validationCounts.invalidRows}</p><p className="text-sm text-green-700">likely new</p></div>
+            </div>
+          )}
+
+          {step === 5 && (
+            <div className="rounded-lg border border-slate-200 p-4 text-sm text-slate-600">
+              <p className="font-semibold text-slate-800">Ready to import {preview.totalRows} rows.</p>
+              <p className="mt-2">Existing registrations will not be overwritten. Exact duplicates will be skipped; possible duplicates will wait for administrator review.</p>
+              {preview.alreadyImported && <p className="mt-3 text-amber-700">This exact file appears to have been uploaded before; repeated insertion will be prevented.</p>}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+            <button type="button" onClick={() => setStep((s) => s - 1)} disabled={busy || step === 1} className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-40">Back</button>
+            <div className="flex gap-2">
+              {step === 2 && <button type="button" onClick={() => setStep(3)} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Continue</button>}
+              {step === 3 && <button type="button" onClick={checkDuplicates} disabled={busy} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Check duplicates</button>}
+              {step === 4 && <button type="button" onClick={() => setStep(5)} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Continue</button>}
+              {step === 5 && <button type="button" onClick={confirmImport} disabled={busy} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Confirm import</button>}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {step === 6 && result && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+          <CheckCircle2 className="mx-auto h-12 w-12 text-green-600" />
+          <h2 className="mt-4 text-xl font-semibold">Import complete</h2>
+          <div className="mx-auto mt-6 grid max-w-3xl gap-3 sm:grid-cols-3">
+            {[
+              ["Total rows", result.totalRows], ["Imported", result.imported], ["Exact duplicates", result.exactDuplicates],
+              ["Possible duplicates", result.possibleDuplicates], ["Invalid", result.invalid], ["Administrator", result.administrator],
+            ].map(([label, value]) => <div key={String(label)} className="rounded-lg border border-slate-200 p-4"><p className="text-xs uppercase tracking-wide text-slate-500">{label}</p><p className="mt-1 font-semibold text-slate-900">{value}</p></div>)}
+          </div>
+          <p className="mt-4 text-sm text-slate-500">{new Date(result.importedAt).toLocaleString()}</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <a href={`/api/import/${preview?.previewToken}/report`} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Download error report</a>
+            <a href="/import/review" className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-sm font-semibold text-white">Review possible duplicates</a>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
