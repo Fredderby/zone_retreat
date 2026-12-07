@@ -1,8 +1,8 @@
 # Verification results — December 2026 Retreat
 
-**Execution date:** Monday, 7 December 2026  
-**Repo:** `F:\DEVELOPED APPS\RETREAT`  
-**Working tree:** uncommitted verification changes; no production `.env` read/printed or committed  
+**Execution date:** Monday, 7 December 2026
+**Repo:** `F:\DEVELOPED APPS\RETREAT`
+**Working tree:** uncommitted verification changes; no production `.env` read/printed or committed
 **Application:** Next.js 16.5.0 · Node.js 22 · Prisma 7.10.1 · React 19
 
 Results below are actual command output, not fabricated passes. A test on an accumulated testing database is not represented as a clean production run.
@@ -40,58 +40,58 @@ Results below are actual command output, not fabricated passes. A test on an acc
 
 ### 1. Same-origin CSRF regression
 
-**Symptoms:** registration `PATCH`, verification `POST`, live-update, and import requests rejected; success toasts absent because Sonner rendered an error toast. Browser origin `http://127.0.0.1:3000`; request internal origin `http://localhost:3000`. Playwright uses `127.0.0.1`.  
-**Root cause:** newly added check compared `Origin` only with `req.nextUrl.origin`, which can contain another localhost alias or internal origin.  
-**Fix:** `lib/request-origin.ts` `isSameOriginRequest`, matching `Origin` against request origin + actual `Host`, `X-Forwarded-Host`, `X-Forwarded-Proto`, optional `NEXTAUTH_URL`. Reject malformed/cross-origin/protocol/suffix attacks. CSRF check retained; no CSRF protection disabled.  
+**Symptoms:** registration `PATCH`, verification `POST`, live-update, and import requests rejected; success toasts absent because Sonner rendered an error toast. Browser origin `http://127.0.0.1:3000`; request internal origin `http://localhost:3000`. Playwright uses `127.0.0.1`.
+**Root cause:** newly added check compared `Origin` only with `req.nextUrl.origin`, which can contain another localhost alias or internal origin.
+**Fix:** `lib/request-origin.ts` `isSameOriginRequest`, matching `Origin` against request origin + actual `Host`, `X-Forwarded-Host`, `X-Forwarded-Proto`, optional `NEXTAUTH_URL`. Reject malformed/cross-origin/protocol/suffix attacks. CSRF check retained; no CSRF protection disabled.
 **Tests:** `tests/unit/request-origin.test.ts` 8 tests; actual Sonner reproduction showed 403 → 200 + `type=success`; final registration/live/verification/import tests.
 
 ### 2. Completed import cannot recover missing error report
 
-**Symptoms:** `ImportBatch.status=COMPLETED`, `errorReportPath=NULL`, `possibleDuplicates=4`, `ImportedRow` has `HELD_FOR_REVIEW`; **Download error report** `GET .../report` returned 404.  
-**Root cause:** `commitImportInner` returned `summaryFromBatch` for every completed batch, including completed batches with no report.  
-**Fix:** completed + no `errorReportPath` reconstructs report rows from `ImportedRow` + `DuplicateReview`, writes XLSX, updates only `errorReportPath`. **No original workbook re-read, no registration inserts, no duplicate re-scan.** `tests/unit/import-report-recovery.test.ts` proves registration count unchanged + report content.  
+**Symptoms:** `ImportBatch.status=COMPLETED`, `errorReportPath=NULL`, `possibleDuplicates=4`, `ImportedRow` has `HELD_FOR_REVIEW`; **Download error report** `GET .../report` returned 404.
+**Root cause:** `commitImportInner` returned `summaryFromBatch` for every completed batch, including completed batches with no report.
+**Fix:** completed + no `errorReportPath` reconstructs report rows from `ImportedRow` + `DuplicateReview`, writes XLSX, updates only `errorReportPath`. **No original workbook re-read, no registration inserts, no duplicate re-scan.** `tests/unit/import-report-recovery.test.ts` proves registration count unchanged + report content.
 **Related finding:** retry cannot help a completed batch; recovery now handles missing report rather than relying on re-import.
 
 ### 3. Dietary classification precision
 
-**Finding:** `flag.includes("no")` can incorrectly classify `not applicable` / `not answered`.  
-**Fix:** explicit `flag === "no"`, otherwise use `classifyTristate`.  
+**Finding:** `flag.includes("no")` can incorrectly classify `not applicable` / `not answered`.
+**Fix:** explicit `flag === "no"`, otherwise use `classifyTristate`.
 **Regression:** `tests/unit/dietary-tristate.test.ts`. Blank / `N/A` / `n/a` / `not applicable` / `not answered` / `unknown` = `UNKNOWN`; explicit no + no-known requirements = `NONE_REPORTED`; `Yes` + `MAGGI`, `MAGGI`, etc. = `REPORTED`; blank + no details = `UNKNOWN`. Blank is never converted to no.
 
 ### 4. Responsive touch targets
 
-Findings from scan: dashboard **View all**, registration sorting, registration back, settings checkbox, login checkbox/password/remember/forgot targets. Applied `min-h-11`, larger checkboxes, 40px password toggle, minimum clickable areas. No layout data changed. Checkbox ink can be 20px while its `<label>` hit area is 44px.  
+Findings from scan: dashboard **View all**, registration sorting, registration back, settings checkbox, login checkbox/password/remember/forgot targets. Applied `min-h-11`, larger checkboxes, 40px password toggle, minimum clickable areas. No layout data changed. Checkbox ink can be 20px while its `<label>` hit area is 44px.
 No horizontal overflow at required breakpoints; document-level horizontal overflow `0`; login vertical + horizontal overflow `0`; table `overflow-x-auto`, responsive Recharts containers checked.
 
 ### 5. Security hardening retained
 
-Reviewed current changes for accidental scope creep. Registration edit error responses are safe generic messages; verification/review errors no longer expose Prisma/internal `.message`; backup listing excludes `path`, responses don't expose `DB_PASSWORD`, secret CSRF tests retained. **Same-origin checks are not a substitute for NextAuth CSRF + server RBAC.** Public `/api/auth` uses NextAuth CSRF; `/api/cron` requires `CRON_SECRET`. Registration dietary `path`, server secrets, DB passwords, original backup `.path` are not returned.  
+Reviewed current changes for accidental scope creep. Registration edit error responses are safe generic messages; verification/review errors no longer expose Prisma/internal `.message`; backup listing excludes `path`, responses don't expose `DB_PASSWORD`, secret CSRF tests retained. **Same-origin checks are not a substitute for NextAuth CSRF + server RBAC.** Public `/api/auth` uses NextAuth CSRF; `/api/cron` requires `CRON_SECRET`. Registration dietary `path`, server secrets, DB passwords, original backup `.path` are not returned.
 Review recovery diagnostic **not** retained. Failed report-write logging remains server-only. Backup `RESTORE_REJECTED` audit records server-side diagnostic errors; API restore currently returns controlled error text for `SUPER_ADMIN`. No diagnostic scratch scripts inside repo.
 
 ## Full-suite failures on accumulated `retreat`, honestly recorded
 
-1. **`backup-restore.spec.ts` `restored.status()==400`, checksum rejection**  
-   Created `backup` checksum fields initially match `.manifest.json` + actual bytes; removing exactly test-appended `\n-- tampered checksum\n` restores matching SHA-256 + size. Rejection on accumulated run says `SHA-256 checksum does not match manifest. BackupRecord checksum does not match stored backup bytes.`  
-   Focused rerun on accumulated DB **passes**. Full backup test **passes on clean disposable `retreat_test`.** Diagnosis: shared test/artifact interaction in accumulated testing DB; not a reproduced `buildDump` checksum defect. The test's later `tampered` check intentionally appends bytes + expects rejection.  
-2. **`duplicate-review.spec.ts` `correctedResponse.status()==409`, expected 200**  
-   `NEW_NUMBER` uses `0200000000`. Current accumulated `retreat` has two `Registration` rows with `normalizedPhone='0200000000'`; P2002 correctly maps to `ReviewConflictError` **409 Another matching registration already exists; no changes were made.** One conflict was created by `e2e-review-*`; another was pre-existing in accumulated testing data.  
-   Clean `retreat_test` test **passes**. No registration was deleted from `retreat` to make this test pass.  
+1. **`backup-restore.spec.ts` `restored.status()==400`, checksum rejection**
+   Created `backup` checksum fields initially match `.manifest.json` + actual bytes; removing exactly test-appended `\n-- tampered checksum\n` restores matching SHA-256 + size. Rejection on accumulated run says `SHA-256 checksum does not match manifest. BackupRecord checksum does not match stored backup bytes.`
+   Focused rerun on accumulated DB **passes**. Full backup test **passes on clean disposable `retreat_test`.** Diagnosis: shared test/artifact interaction in accumulated testing DB; not a reproduced `buildDump` checksum defect. The test's later `tampered` check intentionally appends bytes + expects rejection.
+2. **`duplicate-review.spec.ts` `correctedResponse.status()==409`, expected 200**
+   `NEW_NUMBER` uses `0200000000`. Current accumulated `retreat` has two `Registration` rows with `normalizedPhone='0200000000'`; P2002 correctly maps to `ReviewConflictError` **409 Another matching registration already exists; no changes were made.** One conflict was created by `e2e-review-*`; another was pre-existing in accumulated testing data.
+   Clean `retreat_test` test **passes**. No registration was deleted from `retreat` to make this test pass.
 No test failure was hidden by rewriting a test expectation. Temporary diagnostic test instrumentation was removed; permanent regression tests were added separately.
 
 ### Known operational issue observed
 
-- Remote MySQL can transiently return **`45028 pool failed to retrieve a connection from pool`, active=0 idle=0, limit=5**, **P1001**, or **120s test timeouts**; serial runs + retries were used. Server `max_connections=2000`, `max_user_connections=0`, `wait_timeout=28800`; server process count was low. No user connections were killed.  
-- Next dev can print `Error: The destination stream errored while writing data.`; observed diagnostic logs did not fail production build or relevant E2E assertions.  
-- MySQL **DDL implicitly commits; it is not transactional.** Restore uses safety backup + checksum + known tables + counts + attempted rollback; it is not an atomic database transaction. Verify `SAFETY`, stop other writes during restore, test on `retreat_test`, don't blindly retry.  
+- Remote MySQL can transiently return **`45028 pool failed to retrieve a connection from pool`, active=0 idle=0, limit=5**, **P1001**, or **120s test timeouts**; serial runs + retries were used. Server `max_connections=2000`, `max_user_connections=0`, `wait_timeout=28800`; server process count was low. No user connections were killed.
+- Next dev can print `Error: The destination stream errored while writing data.`; observed diagnostic logs did not fail production build or relevant E2E assertions.
+- MySQL **DDL implicitly commits; it is not transactional.** Restore uses safety backup + checksum + known tables + counts + attempted rollback; it is not an atomic database transaction. Verify `SAFETY`, stop other writes during restore, test on `retreat_test`, don't blindly retry.
 - Scheduled backup commands are provided; a long-running scheduler was not left running. `POST /api/cron/backup` authorized + unauthorized tests passed; `npm run scheduler`, `CRON_SECRET`, `autoBackupEnabled`, `autoBackupHour`, `retentionDays` documented.
 
 ## Current testing-DB inventory (not a claim production is pristine)
 
-- `retreat` total registrations: **27**; original requirement was 25 original records, but this environment already contained accumulated testing rows + this session’s test artifacts. **Not reset.**  
-- Known test users matching `e2e-*`, `debug-*`, `responsive-*`, `report-*`, etc.: **45**; test backups + test registration artifacts remain in testing storage/database. No test registration rows were deleted. No user data was reset.  
-- `retreat_test` was created only after verifying it did not exist; disposable test data there is intentional.  
-- Source workbook was not modified.  
-- Test-generated `storage/backups`, `storage/reports`, `storage/uploads`, `test-results`, temporary `/tmp` diagnostic scripts are not tracked.  
+- `retreat` total registrations: **27**; original requirement was 25 original records, but this environment already contained accumulated testing rows + this session’s test artifacts. **Not reset.**
+- Known test users matching `e2e-*`, `debug-*`, `responsive-*`, `report-*`, etc.: **45**; test backups + test registration artifacts remain in testing storage/database. No test registration rows were deleted. No user data was reset.
+- `retreat_test` was created only after verifying it did not exist; disposable test data there is intentional.
+- Source workbook was not modified.
+- Test-generated `storage/backups`, `storage/reports`, `storage/uploads`, `test-results`, temporary `/tmp` diagnostic scripts are not tracked.
 - Current `.env` is not tracked + not printed. Before production, use a separate production schema, verify current records, remove only verified test artifacts created for testing, keep production `storage` private + backed up, rotate any placeholder secrets, replace removed committed placeholder credentials in working tree, and run restore rehearsal only on `retreat_test`.
 
 ## Acceptance checks — 22
@@ -151,5 +151,5 @@ git ls-files .env
 git check-ignore -v .env .env.local storage test-results
 ```
 
-`npx playwright test tests/e2e/registration*.spec.ts` was also invoked; no matching extra file was needed—the actual `registrations.spec.ts` + live test cover registration.  
+`npx playwright test tests/e2e/registration*.spec.ts` was also invoked; no matching extra file was needed—the actual `registrations.spec.ts` + live test cover registration.
 No test result in this document is inferred solely from source inspection. Source inspection + actual test output are separated above.
