@@ -79,7 +79,7 @@ export function LoginForm() {
             type="email"
             autoComplete="username"
             placeholder="you@example.com"
-            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-sm text-black outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
             {...register("email")}
           />
         </div>
@@ -97,7 +97,7 @@ export function LoginForm() {
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             placeholder="••••••••"
-            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-11 text-sm outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-11 text-sm text-black outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
             {...register("password")}
           />
           <button
