@@ -1,0 +1,31 @@
+# Dependencies / build
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets and local env files
+.env
+.env.*
+!.env.example
+
+# Application data (uploads, backups, reports) — never public
+storage/
+public/uploads/
+
+# Logs, caches, OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+__pycache__/
+env/
+*.pyc
+
+# Test artifacts
+playwright-report/
+test-results/
+coverage/
