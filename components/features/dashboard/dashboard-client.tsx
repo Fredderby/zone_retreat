@@ -13,7 +13,7 @@ type DashboardData = { summary: any; charts: any; recentRegistrations: any[] };
 export function DashboardClient() {
   const query = useQuery({ queryKey: queryKeys.dashboard, queryFn: async () => { const r = await fetch("/api/dashboard"); if (!r.ok) throw new Error("Could not load dashboard"); return r.json() as Promise<DashboardData>; } });
   const summary = query.data?.summary ?? { total: 0, verified: 0, pendingVerification: 0, male: 0, female: 0, fullAttendance: 0, partialAttendance: 0, withDependants: 0, dietaryRequirements: 0, accommodationRequests: 0, assistanceRequests: 0, percentages: {} };
-  const charts = query.data?.charts ?? { byRegion: [], byGender: [], byAgeGroup: [], byChurchStatus: [], byAssembly: [], attendanceSplit: [], dailyTrend: [] };
+  const charts = query.data?.charts ?? { byRegion: [], byGender: [], byAgeGroup: [], byCategory: [], byAssembly: [], attendanceSplit: [], dailyTrend: [] };
   const recent = query.data?.recentRegistrations ?? [];
   const p = summary.percentages ?? {};
 
@@ -39,7 +39,7 @@ export function DashboardClient() {
         <BarDistributionChart title="Registrations by Region/Group" data={charts.byRegion} loading={query.isLoading} />
         <PieDistributionChart title="Registrations by Gender" data={charts.byGender} loading={query.isLoading} />
         <BarDistributionChart title="Registrations by Age Group" data={charts.byAgeGroup} loading={query.isLoading} />
-        <BarDistributionChart title="Registrations by Church Status" data={charts.byChurchStatus} loading={query.isLoading} />
+        <BarDistributionChart title="Registrations by Category" data={charts.byCategory} loading={query.isLoading} />
         <BarDistributionChart title="Registrations by Local Assembly" data={charts.byAssembly} loading={query.isLoading} />
         <PieDistributionChart title="Full versus Partial Attendance" data={charts.attendanceSplit} loading={query.isLoading} />
         <div className="xl:col-span-2"><TrendChart title="Daily Registration Trends" data={charts.dailyTrend} loading={query.isLoading} /></div>

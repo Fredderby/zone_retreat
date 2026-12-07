@@ -16,10 +16,10 @@ describe("dashboard aggregates", () => {
 
     await prisma.registration.createMany({
       data: [
-        { id: ids[0], registrationCode: `T-${run.slice(0, 8)}-1`, normalizedName: `${run} one`, fullNameRaw: "Test One", gender: "MALE", verificationStatus: "VERIFIED", attendanceMode: "FULL", hasDependants: "YES", allergiesStatus: "REPORTED", accommodationStatus: "REPORTED", assistanceStatus: "REPORTED", submittedAt: new Date("2026-12-01T09:00:00Z"), churchStatus: "PASTOR_MINISTER", regionGroupRaw: `Region ${run}`, normalizedRegionGroup: `region ${run}` },
-        { id: ids[1], registrationCode: `T-${run.slice(0, 8)}-2`, normalizedName: `${run} two`, fullNameRaw: "Test Two", gender: "MALE", verificationStatus: "UNVERIFIED", attendanceMode: "PARTIAL", hasDependants: "NO", submittedAt: new Date("2026-12-01T10:00:00Z"), churchStatus: "CHURCH_WORKER" },
-        { id: ids[2], registrationCode: `T-${run.slice(0, 8)}-3`, normalizedName: `${run} three`, fullNameRaw: "Test Three", gender: "FEMALE", verificationStatus: "UNVERIFIED", attendanceMode: "FULL", hasDependants: "YES", allergiesStatus: "REPORTED", avoidanceStatus: "REPORTED", submittedAt: new Date("2026-12-02T09:00:00Z"), churchStatus: "CHURCH_WORKER" },
-        { id: ids[3], registrationCode: `T-${run.slice(0, 8)}-4`, normalizedName: `${run} four`, fullNameRaw: "Test Four", gender: "FEMALE", verificationStatus: "UNVERIFIED", attendanceMode: "UNKNOWN", hasDependants: "NO", submittedAt: new Date("2026-12-02T10:00:00Z") },
+        { id: ids[0], registrationCode: `T-${run.slice(0, 8)}-1`, normalizedName: `${run} one`, fullNameRaw: "Test One", gender: "MALE", verificationStatus: "VERIFIED", attendanceMode: "FULL", hasDependants: "YES", allergiesStatus: "REPORTED", accommodationStatus: "REPORTED", assistanceStatus: "REPORTED", submittedAt: new Date("2026-12-01T09:00:00Z"), churchStatus: "PASTOR_MINISTER", churchStatusRaw: "Adult", regionGroupRaw: `Region ${run}`, normalizedRegionGroup: `region ${run}` },
+        { id: ids[1], registrationCode: `T-${run.slice(0, 8)}-2`, normalizedName: `${run} two`, fullNameRaw: "Test Two", gender: "MALE", verificationStatus: "UNVERIFIED", attendanceMode: "PARTIAL", hasDependants: "NO", submittedAt: new Date("2026-12-01T10:00:00Z"), churchStatus: "CHURCH_WORKER", churchStatusRaw: "Adult" },
+        { id: ids[2], registrationCode: `T-${run.slice(0, 8)}-3`, normalizedName: `${run} three`, fullNameRaw: "Test Three", gender: "FEMALE", verificationStatus: "UNVERIFIED", attendanceMode: "FULL", hasDependants: "YES", allergiesStatus: "REPORTED", avoidanceStatus: "REPORTED", submittedAt: new Date("2026-12-02T09:00:00Z"), churchStatus: "CHURCH_WORKER", churchStatusRaw: "Youth" },
+        { id: ids[3], registrationCode: `T-${run.slice(0, 8)}-4`, normalizedName: `${run} four`, fullNameRaw: "Test Four", gender: "FEMALE", verificationStatus: "UNVERIFIED", attendanceMode: "UNKNOWN", hasDependants: "NO", submittedAt: new Date("2026-12-02T10:00:00Z"), churchStatusRaw: "Youth" },
         { id: ids[4], registrationCode: `T-${run.slice(0, 8)}-5`, normalizedName: `${run} five`, fullNameRaw: "Test Five", gender: "FEMALE", verificationStatus: "UNVERIFIED", attendanceMode: "FULL", hasDependants: "NO", submittedAt: new Date("2026-12-03T09:00:00Z") },
         { id: ids[5], registrationCode: `T-${run.slice(0, 8)}-6`, normalizedName: `${run} six`, fullNameRaw: "Test Six", gender: "FEMALE", verificationStatus: "UNVERIFIED", attendanceMode: "UNKNOWN", hasDependants: "UNKNOWN", submittedAt: new Date("2026-12-03T10:00:00Z") },
       ],
@@ -50,6 +50,8 @@ describe("dashboard aggregates", () => {
       expect(findValue(charts.byGender, "MALE") - findValue(beforeCharts.byGender, "MALE")).toBe(2);
       expect(findValue(charts.byGender, "FEMALE") - findValue(beforeCharts.byGender, "FEMALE")).toBe(4);
       expect(findValue(charts.byRegion, `region ${run}`)).toBe(1);
+      expect(findValue(charts.byCategory, "Adult") - findValue(beforeCharts.byCategory, "Adult")).toBe(2);
+      expect(findValue(charts.byCategory, "Youth") - findValue(beforeCharts.byCategory, "Youth")).toBe(2);
     } finally { await prisma.registration.deleteMany({ where: { id: { in: ids } } }); }
   }, 60_000);
 });

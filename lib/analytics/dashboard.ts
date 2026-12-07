@@ -7,7 +7,7 @@ export type DashboardSummary = {
 };
 export type Distribution = { name: string; value: number };
 export type DashboardCharts = {
-  byRegion: Distribution[]; byGender: Distribution[]; byAgeGroup: Distribution[]; byChurchStatus: Distribution[];
+  byRegion: Distribution[]; byGender: Distribution[]; byAgeGroup: Distribution[]; byCategory: Distribution[];
   byAssembly: Distribution[]; attendanceSplit: Distribution[]; dailyTrend: Distribution[];
 };
 export type RecentRegistration = { id: string; registrationCode: string; fullNameRaw: string; regionGroupRaw: string | null; verificationStatus: string; createdAt: string };
@@ -18,12 +18,12 @@ function display(value: string | null | undefined): string { return value?.trim(
 function humanize(value: string | null | undefined): string { return display(value).replaceAll("_", " "); }
 function dist(rows: { value: number; name: string | null }[]): Distribution[] { return rows.map((r) => ({ name: display(r.name), value: r.value })).filter((r) => r.value > 0); }
 
-async function groupField(field: "normalizedRegionGroup" | "normalizedLocalAssembly" | "ageGroup" | "churchStatus" | "gender"): Promise<Distribution[]> {
+async function groupField(field: "normalizedRegionGroup" | "normalizedLocalAssembly" | "ageGroup" | "churchStatusRaw" | "gender"): Promise<Distribution[]> {
   // `field` is restricted to a fixed internal whitelist; no user value reaches SQL identifiers.
   const rows = await prisma.$queryRawUnsafe<{ name: string | null; value: bigint | number }[]>(
     `SELECT \`${field}\` AS name, COUNT(*) AS value FROM Registration GROUP BY \`${field}\` ORDER BY \`${field}\` ASC`,
   );
-  return dist(rows.map((r) => ({ name: field === "churchStatus" || field === "gender" ? humanize(r.name) : r.name, value: Number(r.value) })));
+  return dist(rows.map((r) => ({ name: field === "gender" ? humanize(r.name) : r.name, value: Number(r.value) })));
 }
 
 export async function getDashboardSummary(): Promise<DashboardSummary> {
@@ -54,11 +54,11 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 }
 
 export async function getDashboardCharts(): Promise<DashboardCharts> {
-  const [byRegion, byGender, byAgeGroup, byChurchStatus, byAssembly, fullAttendance, partialAttendance, dailyTrend] = await Promise.all([
+  const [byRegion, byGender, byAgeGroup, byCategory, byAssembly, fullAttendance, partialAttendance, dailyTrend] = await Promise.all([
     groupField("normalizedRegionGroup"),
     groupField("gender"),
     groupField("ageGroup"),
-    groupField("churchStatus"),
+    groupField("churchStatusRaw"),
     groupField("normalizedLocalAssembly"),
     prisma.registration.count({ where: { attendanceMode: "FULL" } }),
     prisma.registration.count({ where: { attendanceMode: "PARTIAL" } }),
@@ -71,7 +71,7 @@ export async function getDashboardCharts(): Promise<DashboardCharts> {
   ]);
 
   return {
-    byRegion, byGender, byAgeGroup, byChurchStatus, byAssembly,
+    byRegion, byGender, byAgeGroup, byCategory, byAssembly,
     attendanceSplit: [{ name: "Full retreat", value: fullAttendance }, { name: "Partial retreat", value: partialAttendance }].filter((r) => r.value > 0),
     dailyTrend: dailyTrend.map((row) => { const d = new Date(row.day); const day = Number.isNaN(d.getTime()) ? String(row.day).slice(0, 10) : d.toISOString().slice(0, 10); return { name: day, value: Number(row.count) }; }),
   };
