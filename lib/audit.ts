@@ -9,6 +9,7 @@ export type AuditInput = {
   details?: Record<string, unknown>;
   ip?: string | null;
   userAgent?: string | null;
+  createdAt?: Date;
 };
 
 export async function logAudit(input: AuditInput): Promise<void> {
@@ -33,6 +34,7 @@ export async function logAudit(input: AuditInput): Promise<void> {
       detailsJson: input.details ? JSON.stringify(input.details) : null,
       ip,
       userAgent,
+      createdAt: input.createdAt,
     },
   });
 }

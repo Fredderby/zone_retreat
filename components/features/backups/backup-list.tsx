@@ -9,17 +9,62 @@ type Backup = { id: string; fileName: string; createdAt: string; sizeBytes: numb
 function size(bytes: number) { if (!bytes) return "0 B"; const units = ["B", "KB", "MB", "GB"]; const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024))); return `${(bytes / 1024 ** i).toFixed(1)} ${units[i]}`; }
 
 export function BackupList() {
-  const queryClient = useQueryClient(); const [confirming, setConfirming] = useState(false); const [busy, setBusy] = useState(false);
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const [restoreFor, setRestoreFor] = useState<Backup | null>(null);
+  const [restorePhrase, setRestorePhrase] = useState("");
+  const [busy, setBusy] = useState(false);
   const query = useQuery({ queryKey: ["backups"], queryFn: async () => { const r = await fetch("/api/backups"); if (!r.ok) throw new Error("Could not load backups"); return r.json() as Promise<Backup[]>; } });
   const backups = query.data ?? [];
 
-  async function createBackup() {
-    setBusy(true); try { const response = await fetch("/api/backups", { method: "POST" }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.error ?? "Backup failed."); toast.success("Backup created successfully."); setConfirming(false); await queryClient.invalidateQueries({ queryKey: ["backups"] }); } catch (error) { toast.error(error instanceof Error ? error.message : "Backup failed."); } finally { setBusy(false); }
+  async function restore(backup: Backup) {
+    setBusy(true);
+    try {
+      const response = await fetch("/api/backups/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: backup.id, confirmation: restorePhrase }) });
+      const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.error ?? "Restore failed.");
+      toast.success("Restore completed. A safety backup was created first."); setRestoreFor(null); setRestorePhrase(""); await queryClient.invalidateQueries();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Restore failed."); } finally { setBusy(false); }
   }
 
-  return <div className="mx-auto max-w-6xl space-y-5 px-1 py-2"><div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">Backup &amp; Restore</h1><p className="mt-1 text-sm text-slate-500">Protected logical MySQL backups. Backup files are never publicly exposed.</p></div><button type="button" onClick={() => setConfirming(true)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#0b1f3a] px-5 text-sm font-bold text-white shadow-sm hover:bg-[#12325c]"><DatabaseBackup className="h-4 w-4" />CREATE BACKUP NOW</button></div>
-    <div className="grid gap-4 sm:grid-cols-3"><div className="rounded-xl border bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Backups</p><p className="mt-2 text-2xl font-semibold">{backups.filter((b) => b.status === "COMPLETED").length}</p></div><div className="rounded-xl border bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Storage protected</p><p className="mt-2 flex items-center gap-2 text-lg font-semibold"><ShieldCheck className="h-5 w-5 text-green-700" />Server-side only</p></div><div className="rounded-xl border bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Total backup size</p><p className="mt-2 text-2xl font-semibold">{size(backups.reduce((sum, b) => sum + (b.sizeBytes ?? 0), 0))}</p></div></div>
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[1000px] text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="p-3 text-left">Backup filename</th><th className="p-3 text-left">Date &amp; time</th><th className="p-3 text-left">Size</th><th className="p-3 text-left">Status</th><th className="p-3 text-left">Administrator</th><th className="p-3 text-right">Download</th></tr></thead><tbody className="divide-y divide-slate-100">{!backups.length ? <tr><td colSpan={6} className="p-8 text-center text-slate-500">No backups yet. Create your first backup.</td></tr> : backups.map((backup) => <tr key={backup.id} className="hover:bg-slate-50"><td className="p-3 font-mono text-xs font-semibold">{backup.fileName}</td><td className="p-3 whitespace-nowrap">{new Date(backup.createdAt).toLocaleString()}</td><td className="p-3">{size(backup.sizeBytes)}</td><td className="p-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${backup.status === "COMPLETED" ? "bg-green-50 text-green-700" : backup.status === "CREATING" ? "bg-amber-50 text-amber-800" : "bg-red-50 text-red-700"}`}>{backup.status}</span></td><td className="p-3">{backup.administrator ?? backup.createdById}</td><td className="p-3 text-right">{backup.status === "COMPLETED" ? <a href={`/api/backups/${backup.id}/download`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50"><Download className="h-3.5 w-3.5" />Download</a> : "—"}</td></tr>)}</tbody></table></div>
-    {confirming && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true"><div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"><h2 className="text-lg font-semibold">Create a full database backup?</h2><p className="mt-3 text-sm leading-relaxed text-slate-600">A protected, transaction-consistent logical MySQL snapshot will be created and recorded. Original uploaded files and import reports are stored separately. No database passwords are included.</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setConfirming(false)} className="rounded-lg border px-4 py-2 text-sm">Cancel</button><button type="button" disabled={busy} onClick={() => void createBackup()} className="inline-flex items-center gap-2 rounded-lg bg-[#0b1f3a] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{busy && <LoaderCircle className="h-4 w-4 animate-spin" />}Create backup</button></div></div></div>}
-  </div>;
+  async function createBackup() {
+    setBusy(true);
+    try { const response = await fetch("/api/backups", { method: "POST" }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.error ?? "Backup failed."); toast.success("Backup created successfully."); setConfirming(false); await queryClient.invalidateQueries({ queryKey: ["backups"] }); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Backup failed."); } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-5 px-1 py-2">
+      <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">Backup &amp; Restore</h1><p className="mt-1 text-sm text-slate-500">Protected logical MySQL backups. Backup files are never publicly exposed.</p></div><button type="button" onClick={() => setConfirming(true)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#0b1f3a] px-5 text-sm font-bold text-white shadow-sm hover:bg-[#12325c]"><DatabaseBackup className="h-4 w-4" />CREATE BACKUP NOW</button></div>
+      <div className="grid gap-4 sm:grid-cols-3"><div className="rounded-xl border bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Backups</p><p className="mt-2 text-2xl font-semibold">{backups.filter((b) => b.status === "COMPLETED").length}</p></div><div className="rounded-xl border bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Storage protected</p><p className="mt-2 flex items-center gap-2 text-lg font-semibold"><ShieldCheck className="h-5 w-5 text-green-700" />Server-side only</p></div><div className="rounded-xl border bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Total backup size</p><p className="mt-2 text-2xl font-semibold">{size(backups.reduce((sum, b) => sum + (b.sizeBytes ?? 0), 0))}</p></div></div>
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <table className="w-full min-w-[1100px] text-sm">
+          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="p-3 text-left">Backup filename</th><th className="p-3 text-left">Date &amp; time</th><th className="p-3 text-left">Size</th><th className="p-3 text-left">Status</th><th className="p-3 text-left">Administrator</th><th className="p-3 text-right">Actions</th></tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {!backups.length ? <tr><td colSpan={6} className="p-8 text-center text-slate-500">No backups yet. Create your first backup.</td></tr> : backups.map((backup) => (
+              <tr key={backup.id} className="hover:bg-slate-50">
+                <td className="p-3 font-mono text-xs font-semibold">{backup.fileName}</td><td className="p-3 whitespace-nowrap">{new Date(backup.createdAt).toLocaleString()}</td><td className="p-3">{size(backup.sizeBytes)}</td>
+                <td className="p-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${backup.status === "COMPLETED" ? "bg-green-50 text-green-700" : backup.status === "CREATING" ? "bg-amber-50 text-amber-800" : "bg-red-50 text-red-700"}`}>{backup.status}</span></td>
+                <td className="p-3">{backup.administrator ?? backup.createdById}</td>
+                <td className="p-3"><div className="flex justify-end gap-2">{backup.status === "COMPLETED" ? <><a href={`/api/backups/${backup.id}/download`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50"><Download className="h-3.5 w-3.5" />Download</a><button type="button" onClick={() => { setRestoreFor(backup); setRestorePhrase(""); }} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-50">Restore</button></> : "—"}</div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {confirming && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true"><div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"><h2 className="text-lg font-semibold">Create a full database backup?</h2><p className="mt-3 text-sm leading-relaxed text-slate-600">A protected, transaction-consistent logical MySQL snapshot will be created and recorded. Original uploaded files and import reports are stored separately. No database passwords are included.</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setConfirming(false)} className="rounded-lg border px-4 py-2 text-sm">Cancel</button><button type="button" disabled={busy} onClick={() => void createBackup()} className="inline-flex items-center gap-2 rounded-lg bg-[#0b1f3a] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{busy && <LoaderCircle className="h-4 w-4 animate-spin" />}Create backup</button></div></div></div>}
+
+      {restoreFor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true">
+          <form onSubmit={(e) => { e.preventDefault(); void restore(restoreFor); }} className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 className="text-lg font-semibold text-red-800">Restore database backup?</h2>
+            <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"><strong>Warning:</strong> restoration replaces current application tables with this backup. Data added after the backup will be removed. A safety backup of the current database will be created first. MySQL DDL is not transactional; failed restores attempt automatic rollback to the safety backup.</div>
+            <p className="mt-3 break-words text-xs text-slate-500">{restoreFor.fileName}</p>
+            <label htmlFor="restore-phrase" className="mt-4 block text-sm font-medium">Type <strong>RESTORE</strong> to confirm</label><input id="restore-phrase" value={restorePhrase} onChange={(e) => setRestorePhrase(e.target.value)} className="mt-1 h-10 w-full rounded-lg border px-3" autoComplete="off" />
+            <div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setRestoreFor(null)} className="rounded-lg border px-4 py-2 text-sm">Cancel</button><button type="submit" disabled={busy || restorePhrase !== "RESTORE"} className="inline-flex items-center gap-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy && <LoaderCircle className="h-4 w-4 animate-spin" />}{busy ? "Restoring…" : "Confirm restore"}</button></div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
 }
