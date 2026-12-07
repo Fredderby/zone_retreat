@@ -1,0 +1,36 @@
+import { NextResponse } from "next/server";
+import { ForbiddenError, requirePermission } from "@/lib/rbac";
+import { getRegistration, updateRegistration } from "@/lib/registration-query";
+import { registrationEditSchema } from "@/lib/validation/registration";
+
+export async function GET(_req: Request, ctx: RouteContext<"/api/registrations/[id]">) {
+  try {
+    await requirePermission("registrations:read");
+    const { id } = await ctx.params;
+    const registration = await getRegistration(id);
+    if (!registration) return NextResponse.json({ error: "Registration not found" }, { status: 404 });
+    return NextResponse.json(registration);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return NextResponse.json({ error: error.message }, { status: 403 });
+    return NextResponse.json({ error: "Could not load registration" }, { status: 404 });
+  }
+}
+
+export async function PATCH(request: Request, ctx: RouteContext<"/api/registrations/[id]">) {
+  try {
+    const actor = await requirePermission("registrations:write");
+    const { id } = await ctx.params;
+    const parsed = registrationEditSchema.safeParse(await request.json().catch(() => ({})));
+    if (!parsed.success) return NextResponse.json({ error: "Invalid registration details" }, { status: 400 });
+    const registration = await updateRegistration(id, parsed.data, actor.id);
+    return NextResponse.json(registration);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return NextResponse.json({ error: error.message }, { status: 403 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not update registration" }, { status: 400 });
+  }
+}
+
+export async function DELETE() {
+  // Deletion is intentionally not offered; records are protected against accidental data loss.
+  return NextResponse.json({ error: "Registration deletion is disabled" }, { status: 405 });
+}
