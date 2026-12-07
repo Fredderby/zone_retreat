@@ -22,6 +22,7 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
 
   const {
     register,
@@ -36,6 +37,7 @@ export function LoginForm() {
   useEffect(() => {
     const remembered = localStorage.getItem("retreat.rememberedEmail");
     if (remembered) setValue("email", remembered);
+    setHydrated(true);
   }, [setValue]);
 
   const onSubmit = async (values: FormValues) => {
@@ -59,7 +61,7 @@ export function LoginForm() {
   };
 
   return (
-    <form className="mt-8 space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
+    <form data-hydrated={hydrated ? "true" : "false"} className="mt-8 space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
       {error && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {error}

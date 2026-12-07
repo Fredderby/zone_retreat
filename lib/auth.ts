@@ -41,23 +41,30 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const ip = h?.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
         const identity = identityFromHeaders(ip, email);
 
-        if (!(await checkLoginRate(identity))) return null;
+        const [allowed, user] = await Promise.all([
+          checkLoginRate(identity),
+          prisma.user.findUnique({ where: { email } }),
+        ]);
+        if (!allowed) return null;
 
-        const user = await prisma.user.findUnique({ where: { email } });
-        const valid = user?.active && (await bcrypt.compare(password, user.passwordHash));
+        const valid = Boolean(user?.active) && (await bcrypt.compare(password, user?.passwordHash ?? ""));
 
-        await recordLoginAttempt(identity, ip, Boolean(valid));
-        await logAudit({
-          userId: user?.id,
-          action: valid ? "LOGIN_SUCCESS" : "LOGIN_FAILED",
-          entityType: "User",
-          entityId: user?.id ?? null,
-          details: { email, ip },
-          ip,
-        });
+        await Promise.all([
+          recordLoginAttempt(identity, ip, valid),
+          logAudit({
+            userId: user?.id,
+            action: valid ? "LOGIN_SUCCESS" : "LOGIN_FAILED",
+            entityType: "User",
+            entityId: user?.id ?? null,
+            details: { email, ip },
+            ip,
+          }),
+          valid && user
+            ? prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
+            : Promise.resolve(),
+        ]);
 
         if (!valid || !user) return null;
-        await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
         return { id: user.id, email: user.email, name: user.name };
       },
     }),

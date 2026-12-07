@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "./lib/auth";
 
-const publicPrefixes = ["/login", "/forgot-password", "/api/auth", "/api/cron"];
+const publicPrefixes = ["/login", "/forgot-password", "/reset-password", "/api/auth", "/api/cron"];
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
@@ -24,5 +24,5 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };
