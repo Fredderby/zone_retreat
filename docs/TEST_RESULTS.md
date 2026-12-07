@@ -2,7 +2,7 @@
 
 **Execution date:** Monday, 7 December 2026
 **Repo:** `F:\DEVELOPED APPS\RETREAT`
-**Working tree:** uncommitted verification changes; no production `.env` read/printed or committed
+**Working tree:** verification changes committed; no `.env` secrets printed + no `.env` file committed; testing DB not reset
 **Application:** Next.js 16.5.0 · Node.js 22 · Prisma 7.10.1 · React 19
 
 Results below are actual command output, not fabricated passes. A test on an accumulated testing database is not represented as a clean production run.
@@ -88,7 +88,7 @@ No test failure was hidden by rewriting a test expectation. Temporary diagnostic
 ## Current testing-DB inventory (not a claim production is pristine)
 
 - `retreat` total registrations: **27**; original requirement was 25 original records, but this environment already contained accumulated testing rows + this session’s test artifacts. **Not reset.**
-- Known test users matching `e2e-*`, `debug-*`, `responsive-*`, `report-*`, etc.: **45**; test backups + test registration artifacts remain in testing storage/database. No test registration rows were deleted. No user data was reset.
+- Known test users matching `e2e-*`, `debug-*`, `responsive-*`, `report-*`, etc.: **48**; test backups + test registration artifacts remain in testing storage/database. No test registration rows were deleted. No user data was reset.
 - `retreat_test` was created only after verifying it did not exist; disposable test data there is intentional.
 - Source workbook was not modified.
 - Test-generated `storage/backups`, `storage/reports`, `storage/uploads`, `test-results`, temporary `/tmp` diagnostic scripts are not tracked.
