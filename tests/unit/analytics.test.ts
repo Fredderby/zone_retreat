@@ -35,7 +35,7 @@ describe("analytics", () => {
     expect(workbook.SheetNames[0]?.startsWith("Regional registration")).toBe(true);
   });
 
-  it("filters by region, district, gender, age group and attendance intention consistently", async () => {
+  it("filters by region, district, gender, age group and attendance intention consistently", async () => { // slow remote DB
     const unfiltered = await getAnalytics({});
     const regionOnly = await getAnalytics({ region: "Abeka Lapaz" });
     const regionAndGender = await getAnalytics({ region: "Abeka Lapaz", gender: "MALE" });
@@ -47,7 +47,7 @@ describe("analytics", () => {
     expect(combined.total).toBeGreaterThan(0);
     expect(combined.total).toBeLessThanOrEqual(regionAndGender.total);
     expect(sum(find(regionAndGender.sections, "genderDistribution")?.rows ?? [])).toBe(regionAndGender.total);
-  });
+  }, 60_000);
 });
 
 afterAll(async () => { await prisma.$disconnect(); });
