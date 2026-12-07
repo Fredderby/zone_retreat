@@ -1,0 +1,368 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import * as XLSX from "xlsx";
+import type { Prisma } from "@/generated/prisma/client";
+import { logAudit } from "../audit";
+import { prisma } from "../db";
+import { classifyTristate, FIELD_KEYS, normalizeAgeGroup, normalizeName, normalizePhone, parseTimestamp, type FieldKey } from "../normalize";
+import { addInserted, classifyRow, emptyDuplicateIndex, phoneHash, toNormalizedRow } from "./detect";
+import { InvalidWorkbookError, parseWorkbook, type RawRow } from "./parse";
+import { validateRows } from "./validate";
+
+export type ImportSummary = {
+  batchId: string;
+  totalRows: number;
+  imported: number;
+  exactDuplicates: number;
+  possibleDuplicates: number;
+  invalid: number;
+  importedAt: string;
+  administrator: string;
+};
+
+export type ScanSummary = {
+  totalRows: number;
+  validRows: number;
+  invalidRows: number;
+  exactDuplicates: number;
+  possibleDuplicates: number;
+  likelyNew: number;
+};
+
+type Batch = NonNullable<Awaited<ReturnType<typeof prisma.importBatch.findUnique>>>;
+
+const reportsDir = join(process.cwd(), "storage", "reports");
+
+function clean(value: string | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+function normalizedCategory(value: string | undefined): string | null {
+  if (!value?.trim()) return null;
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function classifyYesNo(value: string | undefined): "YES" | "NO" | "UNKNOWN" {
+  const v = value?.trim().toLowerCase() ?? "";
+  if (!v) return "UNKNOWN";
+  if (v === "yes" || v.startsWith("yes ") || v === "y") return "YES";
+  if (v === "no" || v.startsWith("no ") || v === "n") return "NO";
+  return "UNKNOWN";
+}
+
+function normalizeGender(value: string | undefined): Prisma.RegistrationCreateManyInput["gender"] {
+  const v = value?.trim().toLowerCase() ?? "";
+  if (v === "male" || v === "m") return "MALE";
+  if (v === "female" || v === "f") return "FEMALE";
+  return "UNKNOWN";
+}
+
+function normalizeChurchStatus(value: string | undefined): Prisma.RegistrationCreateManyInput["churchStatus"] {
+  const v = value?.trim().toLowerCase() ?? "";
+  if (!v) return "UNKNOWN";
+  if (v.includes("pastor") || v.includes("minister")) return "PASTOR_MINISTER";
+  if (v.includes("church worker") || v.includes("worker")) return "CHURCH_WORKER";
+  return "OTHER";
+}
+
+function dietaryStatus(flagValue: string | undefined, detailsValue: string | undefined): Prisma.RegistrationCreateManyInput["allergiesStatus"] {
+  const flag = flagValue?.trim().toLowerCase() ?? "";
+  if (flag === "no") return "NONE_REPORTED";
+  if (flag === "yes") return "REPORTED";
+  if (flag.includes("no")) return "NONE_REPORTED";
+  if (flag) return classifyTristate(flagValue);
+  if (detailsValue?.trim()) return classifyTristate(detailsValue);
+  return "UNKNOWN";
+}
+
+function countValue(value: string | undefined): number | null {
+  if (!value?.trim()) return null;
+  const match = value.match(/\d+/);
+  return match ? Number(match[0]) : null;
+}
+
+function buildRegistration(
+  raw: Record<FieldKey, string>,
+  sourceRowIndex: number,
+  batchId: string,
+  actorId: string,
+): Prisma.RegistrationCreateManyInput {
+  const fullNameRaw = raw.fullName.trim();
+  const contactRaw = raw.contactNumber ?? "";
+  const whatsappRaw = raw.whatsappNumber ?? "";
+  const normalizedPhone = normalizePhone(contactRaw);
+  const normalizedName = normalizeName(fullNameRaw);
+  const hasDependants = classifyYesNo(raw.hasDependants);
+  const attendanceModeRaw = raw.attendanceMode ?? "";
+  const attendanceAnswer = classifyYesNo(raw.attendanceMode);
+  const partialDays = raw.partialAttendanceDays ?? "";
+  const attendanceMode =
+    attendanceAnswer === "YES"
+      ? "FULL"
+      : attendanceAnswer === "NO" || partialDays.trim() || attendanceModeRaw.toLowerCase().includes("partial")
+        ? "PARTIAL"
+        : attendanceModeRaw.toLowerCase().includes("full")
+          ? "FULL"
+          : "UNKNOWN";
+
+  return {
+    id: randomUUID(),
+    registrationCode: `DR26-${randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase()}`,
+    submittedAtRaw: clean(raw.timestamp),
+    submittedAt: raw.timestamp ? (parseTimestamp(raw.timestamp) ?? null) : null,
+    email: clean(raw.email),
+    fullNameRaw,
+    normalizedName,
+    genderRaw: clean(raw.gender),
+    gender: normalizeGender(raw.gender),
+    ageGroupRaw: clean(raw.ageGroup),
+    ageGroup: raw.ageGroup ? normalizeAgeGroup(raw.ageGroup) : null,
+    contactRaw: clean(contactRaw),
+    normalizedPhone,
+    phoneHash: normalizedPhone ? phoneHash(normalizedPhone) : null,
+    whatsappRaw: clean(whatsappRaw),
+    normalizedWhatsapp: normalizePhone(whatsappRaw),
+    residentialArea: clean(raw.residentialArea),
+    localAssemblyRaw: clean(raw.localAssembly),
+    normalizedLocalAssembly: normalizedCategory(raw.localAssembly),
+    districtRaw: clean(raw.district),
+    normalizedDistrict: normalizedCategory(raw.district),
+    regionGroupRaw: clean(raw.regionGroup),
+    normalizedRegionGroup: normalizedCategory(raw.regionGroup),
+    departmentUnit: clean(raw.departmentUnit),
+    churchStatusRaw: clean(raw.churchStatus),
+    churchStatus: normalizeChurchStatus(raw.churchStatus),
+    intentionRaw: clean(raw.intention),
+    intention: classifyYesNo(raw.intention) === "YES" ? "YES" : classifyYesNo(raw.intention) === "NO" ? "NO" : "UNKNOWN",
+    attendanceModeRaw: clean(raw.attendanceMode),
+    attendanceMode,
+    partialAttendanceDays: clean(partialDays),
+    hasDependantsRaw: clean(raw.hasDependants),
+    hasDependants,
+    dependantsCount: hasDependants === "NO" ? 0 : countValue(raw.dependantsCount),
+    allergiesRaw: clean(raw.allergies),
+    allergiesStatus: dietaryStatus(raw.allergies, raw.allergensSpecified),
+    allergensSpecified: clean(raw.allergensSpecified),
+    avoidancesRaw: clean(raw.avoidances),
+    avoidanceStatus: dietaryStatus(raw.avoidances, raw.avoidances), // `N/A` remains UNKNOWN unless `No` is explicit
+    avoidancesSpecified: clean(raw.avoidances),
+    accommodationRaw: clean(raw.accommodation),
+    accommodationStatus: dietaryStatus(raw.accommodation, raw.accommodationDetails),
+    accommodationDetails: clean(raw.accommodationDetails),
+    assistanceRaw: clean(raw.assistance),
+    assistanceStatus: dietaryStatus(raw.assistance, raw.assistanceDetails),
+    assistanceDetails: clean(raw.assistanceDetails),
+    verificationStatus: "UNVERIFIED",
+    source: "IMPORT",
+    importBatchId: batchId,
+    sourceRowIndex,
+    createdById: actorId,
+    updatedById: actorId,
+  };
+}
+
+async function readBatchRows(batch: Batch): Promise<RawRow[]> {
+  const buffer = await readFile(batch.originalPath);
+  const parsed = parseWorkbook(buffer, batch.fileName);
+  return parsed.rows;
+}
+
+function buildIndex(registrations: { id: string; normalizedName: string; normalizedPhone: string | null }[]) {
+  const index = emptyDuplicateIndex();
+  for (const reg of registrations) addInserted(index, reg.normalizedName, reg.normalizedPhone, reg.id);
+  return index;
+}
+
+async function scanRows(batch: Batch): Promise<{ scan: ScanSummary; rows: RawRow[]; validationErrors: { index: number; errors: string[] }[] }> {
+  const rows = await readBatchRows(batch);
+  const validationErrors = validateRows(rows).filter((v) => v.errors.length);
+  const invalidIndexes = new Set(validationErrors.map((v) => v.index));
+  const index = buildIndex(await prisma.registration.findMany({ select: { id: true, normalizedName: true, normalizedPhone: true } }));
+
+  let exactDuplicates = 0;
+  let possibleDuplicates = 0;
+  let inserted = 0;
+  for (const row of rows) {
+    if (invalidIndexes.has(row.index)) continue;
+    const candidate = toNormalizedRow(row.values, row.index);
+    const classification = classifyRow(candidate, index);
+    if (classification.outcome === "INSERT") {
+      inserted += 1;
+      addInserted(index, candidate.normalizedName, candidate.normalizedPhone, `scan-${row.index}`);
+    } else if (classification.outcome === "EXACT_DUPLICATE") exactDuplicates += 1;
+    else possibleDuplicates += 1;
+  }
+
+  return {
+    rows,
+    validationErrors,
+    scan: { totalRows: rows.length, validRows: rows.length - validationErrors.length, invalidRows: validationErrors.length, exactDuplicates, possibleDuplicates, likelyNew: inserted },
+  };
+}
+
+export async function scanImport(batchId: string): Promise<ScanSummary> {
+  const batch = await prisma.importBatch.findUnique({ where: { id: batchId } });
+  if (!batch) throw new Error("Import batch not found");
+  const { scan } = await scanRows(batch);
+  return scan;
+}
+
+async function writeErrorReport(
+  batchId: string,
+  importedRows: { index: number; errors: string[]; kind: string }[],
+): Promise<string | null> {
+  if (!importedRows.length) return null;
+  await mkdir(reportsDir, { recursive: true });
+  const reportPath = join(reportsDir, `${batchId}-error-report.xlsx`);
+  const sheet = XLSX.utils.json_to_sheet(importedRows.map((r) => ({ Row: r.index, Field: r.kind, Message: r.errors.join("; ") })));
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, sheet, "Import report");
+  const output = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+  await writeFile(reportPath, output);
+  return reportPath;
+}
+
+export async function commitImport(batchId: string, actorId: string): Promise<ImportSummary> {
+  try {
+    return await commitImportInner(batchId, actorId);
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2002") {
+      const batch = await prisma.importBatch.findUnique({ where: { id: batchId } });
+      if (batch?.status === "COMPLETED") return summaryFromBatch(batch, actorId);
+      throw new Error("This import conflicts with another simultaneous import. No records were added; please retry.");
+    }
+    throw error;
+  }
+}
+
+async function commitImportInner(batchId: string, actorId: string): Promise<ImportSummary> {
+  const actor = await prisma.user.findUnique({ where: { id: actorId }, select: { name: true } });
+  const administrator = actor?.name ?? "Unknown administrator";
+
+  return prisma.$transaction(
+    async (tx) => {
+      const batch = await tx.importBatch.findUnique({ where: { id: batchId } });
+      if (!batch) throw new Error("Import batch not found");
+      if (batch.status === "COMPLETED") return summaryFromBatch(batch, actorId, administrator);
+
+      const rows = await readBatchRows(batch);
+      const validationErrors = validateRows(rows).filter((v) => v.errors.length);
+      const invalidIndexes = new Set(validationErrors.map((v) => v.index));
+      const invalidDetail = new Map<number, string[]>();
+      for (const v of validationErrors) invalidDetail.set(v.index, v.errors);
+
+      const existing = await tx.registration.findMany({ select: { id: true, normalizedName: true, normalizedPhone: true } });
+      const index = buildIndex(existing);
+
+      const registrationInserts: Prisma.RegistrationCreateManyInput[] = [];
+      const importedRows: Prisma.ImportedRowCreateManyInput[] = [];
+      const reviews: Prisma.DuplicateReviewCreateManyInput[] = [];
+      const reportRows: { index: number; kind: string; errors: string[] }[] = [];
+      let importedCount = 0;
+      let exactDuplicates = 0;
+      let possibleDuplicates = 0;
+
+      for (const row of rows) {
+        const rawJson = JSON.stringify(row.values);
+        if (invalidIndexes.has(row.index)) {
+          const errors = invalidDetail.get(row.index) ?? ["Invalid row"];
+          importedRows.push({ batchId, sourceRowIndex: row.index, rawJson, outcome: "INVALID", errorsJson: JSON.stringify(errors.map((message) => ({ message }))) });
+          reportRows.push({ index: row.index, kind: "INVALID", errors });
+          continue;
+        }
+
+        const candidate = toNormalizedRow(row.values, row.index);
+        const classification = classifyRow(candidate, index);
+
+        if (classification.outcome === "INSERT") {
+          const registration = buildRegistration(row.values, row.index, batchId, actorId);
+          registrationInserts.push(registration);
+          importedRows.push({ batchId, sourceRowIndex: row.index, rawJson, outcome: "IMPORTED", registrationId: registration.id as string });
+          addInserted(index, candidate.normalizedName, candidate.normalizedPhone, registration.id as string);
+          importedCount += 1;
+        } else if (classification.outcome === "EXACT_DUPLICATE") {
+          importedRows.push({ batchId, sourceRowIndex: row.index, rawJson, outcome: "EXACT_DUPLICATE" });
+          reportRows.push({ index: row.index, kind: "EXACT_DUPLICATE", errors: ["Matching registration already exists; skipped without overwriting."] });
+          exactDuplicates += 1;
+        } else {
+          const reviewType = classification.reviewType ?? "SAME_CONTACT_DIFF_NAME";
+          importedRows.push({ batchId, sourceRowIndex: row.index, rawJson, outcome: "HELD_FOR_REVIEW" });
+          reviews.push({
+            batchId,
+            sourceRowIndex: row.index,
+            type: reviewType,
+            candidateJson: JSON.stringify({ values: row.values, normalizedName: candidate.normalizedName, normalizedPhone: candidate.normalizedPhone }),
+            existingRegistrationId: classification.existingRegistrationId ?? null,
+          });
+          reportRows.push({ index: row.index, kind: reviewType, errors: ["Flagged for administrator review; not inserted."] });
+          possibleDuplicates += 1;
+        }
+      }
+
+      if (registrationInserts.length) await tx.registration.createMany({ data: registrationInserts });
+      if (importedRows.length) await tx.importedRow.createMany({ data: importedRows });
+      if (reviews.length) await tx.duplicateReview.createMany({ data: reviews });
+
+      // Report writing is best-effort but must not corrupt DB insertion on filesystem hiccups.
+      let errorReportPath: string | null = null;
+      try { errorReportPath = await writeErrorReport(batchId, reportRows); } catch (reportError) { console.error("REPORT_WRITE_ERROR", reportError); errorReportPath = null; }
+
+      await tx.importBatch.update({
+        where: { id: batchId },
+        data: {
+          totalRows: rows.length,
+          importedCount,
+          exactDuplicates,
+          possibleDuplicates,
+          invalidCount: validationErrors.length,
+          status: "COMPLETED",
+          errorReportPath,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId: actorId,
+          action: "REGISTRATION_IMPORT",
+          entityType: "ImportBatch",
+          entityId: batchId,
+          detailsJson: JSON.stringify({ totalRows: rows.length, importedCount, exactDuplicates, possibleDuplicates, invalid: validationErrors.length }),
+        },
+      });
+
+      return {
+        batchId,
+        totalRows: rows.length,
+        imported: importedCount,
+        exactDuplicates,
+        possibleDuplicates,
+        invalid: validationErrors.length,
+        importedAt: new Date().toISOString(),
+        administrator,
+      };
+    },
+    { timeout: 120_000, maxWait: 30_000 },
+  );
+}
+
+function summaryFromBatch(batch: Batch, actorId: string, administrator?: string): ImportSummary {
+  return {
+    batchId: batch.id,
+    totalRows: batch.totalRows,
+    imported: batch.importedCount,
+    exactDuplicates: batch.exactDuplicates,
+    possibleDuplicates: batch.possibleDuplicates,
+    invalid: batch.invalidCount,
+    importedAt: batch.uploadedAt.toISOString(),
+    administrator: administrator ?? "Unknown administrator",
+  };
+}
+
+// Re-export to keep downstream imports simple.
+export { FIELD_KEYS, InvalidWorkbookError };

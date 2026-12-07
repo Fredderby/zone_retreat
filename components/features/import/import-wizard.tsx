@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, FileSpreadsheet, LoaderCircle, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { PreviewTable } from "./preview-table";
@@ -37,7 +37,10 @@ export function ImportWizard() {
   const [result, setResult] = useState<ImportSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { setHydrated(true); }, []);
 
   async function upload(file: File | undefined) {
     if (!file) return;
@@ -86,7 +89,7 @@ export function ImportWizard() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-1 py-2">
+    <div data-wizard="import" data-hydrated={hydrated ? "true" : "false"} className="mx-auto max-w-6xl px-1 py-2">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Excel registration import</h1>
         <p className="mt-1 text-sm text-slate-500">Upload .xlsx, .xls or CSV. Nothing is inserted until you confirm.</p>

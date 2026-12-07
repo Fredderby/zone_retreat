@@ -164,7 +164,7 @@ model Registration {
   attendanceMode           AttendanceMode     @default(UNKNOWN)
   partialAttendanceDays    String?            @db.Text
   hasDependantsRaw         String?            @db.VarChar(64)
-  hasDependants            TriState           @default(UNKNOWN)
+  hasDependants            AttendanceIntention @default(UNKNOWN)
   dependantsCount          Int?
   allergiesRaw             String?            @db.VarChar(128)
   allergiesStatus          TriState           @default(UNKNOWN)

@@ -7,7 +7,6 @@ import { signOut } from "next-auth/react";
 import {
   BadgeCheck,
   BarChart3,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   DatabaseBackup,
@@ -94,8 +93,8 @@ export function Sidebar({ user, permissions }: { user: ShellUser; permissions: s
       }`}
     >
       <div className="flex h-16 items-center gap-3 border-b border-sidebar-border px-4">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-white">
-          <CalendarDays className="h-5 w-5" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-1 text-white">
+          <img src="/logo.jpg" alt="December 2026 Retreat logo" className="h-full w-full object-contain" />
         </div>
         {!effective && (
           <div className="min-w-0">

@@ -1,0 +1,2 @@
+ALTER TABLE `Registration`
+  MODIFY `hasDependants` ENUM('YES', 'NO', 'UNKNOWN') NOT NULL DEFAULT 'UNKNOWN';

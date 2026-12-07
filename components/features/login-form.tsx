@@ -79,7 +79,7 @@ export function LoginForm() {
             type="email"
             autoComplete="username"
             placeholder="you@example.com"
-            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-sm text-black outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-sm text-black outline-none transition focus:border-black/30 focus:ring-4 focus:ring-[#b88a44]/12"
             {...register("email")}
           />
         </div>
@@ -97,7 +97,7 @@ export function LoginForm() {
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             placeholder="••••••••"
-            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-11 text-sm text-black outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-11 text-sm text-black outline-none transition focus:border-black/30 focus:ring-4 focus:ring-[#b88a44]/12"
             {...register("password")}
           />
           <button
@@ -114,10 +114,10 @@ export function LoginForm() {
 
       <div className="flex items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-sm text-slate-600">
-          <input type="checkbox" className="h-4 w-4 rounded border-slate-300 accent-blue-700" {...register("rememberMe")} />
+          <input type="checkbox" className="h-4 w-4 rounded border-slate-300 accent-[#8a6a35]" {...register("rememberMe")} />
           Remember me
         </label>
-        <Link href="/forgot-password" className="text-sm font-medium text-blue-700 hover:underline">
+        <Link href="/forgot-password" className="text-sm font-medium text-[#8a6a35] hover:underline">
           Forgot password?
         </Link>
       </div>
@@ -125,7 +125,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={isSubmitting}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#0b1f3a] text-sm font-semibold text-white transition hover:bg-[#12325c] disabled:opacity-60"
+        className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-black text-sm font-semibold text-white transition hover:bg-[#1c1c1c] disabled:opacity-60"
       >
         {isSubmitting && <LoaderCircle className="h-4 w-4 animate-spin" />}
         {isSubmitting ? "Signing in…" : "Sign in"}
@@ -138,3 +138,4 @@ export function LoginForm() {
     </form>
   );
 }
+
