@@ -19,6 +19,7 @@ export async function seedAdmin(): Promise<void> {
       "Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD in .env, or pass --email and --password to npm run seed:admin",
     );
   }
+  if (password.length < 12) throw new Error("SEED_ADMIN_PASSWORD must be at least 12 characters.");
 
   const passwordHash = await bcrypt.hash(password, 12);
   await prisma.user.upsert({

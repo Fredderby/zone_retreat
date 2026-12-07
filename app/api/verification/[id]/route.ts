@@ -25,7 +25,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/verification/[
     return NextResponse.json({ ok: true, verifiedAt: new Date().toISOString(), verifiedById: actor.id });
   } catch (error) {
     if (error instanceof ForbiddenError) return NextResponse.json({ error: error.message }, { status: 403 });
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not verify registration" }, { status: 400 });
+    return NextResponse.json({ error: "Could not verify registration. It may already be verified." }, { status: 400 });
   }
 }
 
@@ -39,6 +39,6 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/verificati
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof ForbiddenError) return NextResponse.json({ error: error.message }, { status: 403 });
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not reverse verification" }, { status: 400 });
+    const message = error instanceof Error ? error.message : ""; return NextResponse.json({ error: message.startsWith("A reversal reason") ? message : "Could not reverse verification." }, { status: 400 });
   }
 }

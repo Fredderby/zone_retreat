@@ -26,7 +26,8 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/registrati
     return NextResponse.json(registration);
   } catch (error) {
     if (error instanceof ForbiddenError) return NextResponse.json({ error: error.message }, { status: 403 });
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not update registration" }, { status: 400 });
+    if (error instanceof Error && error.message === "Registration not found.") return NextResponse.json({ error: error.message }, { status: 404 });
+    return NextResponse.json({ error: "Could not update registration. Check for duplicate name + contact, invalid values, or an already resolved conflict." }, { status: 400 });
   }
 }
 

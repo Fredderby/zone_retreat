@@ -15,7 +15,7 @@ export default async function RegistrationDetailPage({ params }: { params: Promi
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-1 py-2">
-      <Link href="/registrations" className="text-sm font-medium text-slate-500 hover:text-slate-900">← Back to registrations</Link>
+      <Link href="/registrations" className="inline-flex min-h-11 items-center text-sm font-medium text-slate-500 hover:text-slate-900">← Back to registrations</Link>
       <RegistrationDetail registration={registration} />
     </div>
   );

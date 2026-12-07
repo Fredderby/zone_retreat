@@ -53,8 +53,7 @@ export async function restoreBackup(id: string, actorId: string): Promise<void> 
     const record = await readBackupRecord(id); if (record.status !== "COMPLETED") throw new Error("Only completed backups can be restored.");
     const target = record.path; const buffer = await readFile(target); let manifest: BackupManifest;
     try { manifest = JSON.parse(await readFile(`${target}.manifest.json`, "utf8")) as BackupManifest; } catch { throw new Error("Backup manifest is missing or invalid."); }
-    const validation = validateBackup(buffer, manifest);
-    if (!validation.valid) throw new Error(`Backup validation failed: ${validation.errors.join(" ")}`);
+    const validation = validateBackup(buffer, manifest); if (record.checksumSha256 && record.checksumSha256 !== sha256(buffer)) validation.errors.push("BackupRecord checksum does not match stored backup bytes."); if (validation.errors.length) throw new Error(`Backup validation failed: ${validation.errors.join(" ")}`);
 
     await logAudit({ userId: actorId, action: "RESTORE_STARTED", entityType: "BackupRecord", entityId: id, details: { fileName: record.fileName, checksumSha256: record.checksumSha256 } });
     const safetyRecord = await createBackup("SAFETY", actorId);

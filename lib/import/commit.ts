@@ -30,6 +30,8 @@ export type ScanSummary = {
   likelyNew: number;
 };
 
+type ReportRow = { index: number; kind: string; errors: string[] };
+
 type Batch = NonNullable<Awaited<ReturnType<typeof prisma.importBatch.findUnique>>>;
 
 const reportsDir = join(process.cwd(), "storage", "reports");
@@ -76,9 +78,8 @@ function dietaryStatus(flagValue: string | undefined, detailsValue: string | und
   const flag = flagValue?.trim().toLowerCase() ?? "";
   if (flag === "no") return "NONE_REPORTED";
   if (flag === "yes") return "REPORTED";
-  if (flag.includes("no")) return "NONE_REPORTED";
   if (flag) return classifyTristate(flagValue);
-  if (detailsValue?.trim()) return classifyTristate(detailsValue);
+  if (detailsValue?.trim() && classifyTristate(detailsValue) === "REPORTED") return "REPORTED";
   return "UNKNOWN";
 }
 
@@ -86,6 +87,18 @@ function countValue(value: string | undefined): number | null {
   if (!value?.trim()) return null;
   const match = value.match(/\d+/);
   return match ? Number(match[0]) : null;
+}
+
+function invalidMessages(value: string | null): string[] {
+  if (!value) return ["Invalid row"];
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (Array.isArray(parsed)) {
+      const messages = parsed.map((item) => typeof item === "string" ? item : typeof item === "object" && item !== null && "message" in item && typeof item.message === "string" ? item.message : "").filter(Boolean);
+      if (messages.length) return messages;
+    }
+  } catch { /* safely retain a generic report message for malformed stored diagnostics */ }
+  return ["Invalid row"];
 }
 
 export function buildRegistration(
@@ -106,7 +119,7 @@ export function buildRegistration(
   const attendanceMode =
     attendanceAnswer === "YES"
       ? "FULL"
-      : attendanceAnswer === "NO" || partialDays.trim() || attendanceModeRaw.toLowerCase().includes("partial")
+      : attendanceAnswer === "NO" || partialDays.trim() || attendanceModeRaw.toLowerCase().includes("partial") || (raw.intention ?? "").trim().toLowerCase().startsWith("partial")
         ? "PARTIAL"
         : attendanceModeRaw.toLowerCase().includes("full")
           ? "FULL"
@@ -140,7 +153,7 @@ export function buildRegistration(
     churchStatusRaw: clean(raw.churchStatus),
     churchStatus: normalizeChurchStatus(raw.churchStatus),
     intentionRaw: clean(raw.intention),
-    intention: classifyYesNo(raw.intention) === "YES" ? "YES" : classifyYesNo(raw.intention) === "NO" ? "NO" : "UNKNOWN",
+    intention: classifyYesNo(raw.intention) === "YES" || (raw.intention ?? "").trim().toLowerCase().startsWith("partial") ? "YES" : classifyYesNo(raw.intention) === "NO" ? "NO" : "UNKNOWN",
     attendanceModeRaw: clean(raw.attendanceMode),
     attendanceMode,
     partialAttendanceDays: clean(partialDays),
@@ -216,7 +229,7 @@ export async function scanImport(batchId: string): Promise<ScanSummary> {
 
 async function writeErrorReport(
   batchId: string,
-  importedRows: { index: number; errors: string[]; kind: string }[],
+  importedRows: ReportRow[],
 ): Promise<string | null> {
   if (!importedRows.length) return null;
   await mkdir(reportsDir, { recursive: true });
@@ -250,7 +263,24 @@ async function commitImportInner(batchId: string, actorId: string): Promise<Impo
     async (tx) => {
       const batch = await tx.importBatch.findUnique({ where: { id: batchId } });
       if (!batch) throw new Error("Import batch not found");
-      if (batch.status === "COMPLETED") return summaryFromBatch(batch, actorId, administrator);
+      if (batch.status === "COMPLETED") {
+        if (batch.errorReportPath) return summaryFromBatch(batch, actorId, administrator);
+
+        const storedRows = await tx.importedRow.findMany({ where: { batchId } });
+        const storedReviews = await tx.duplicateReview.findMany({ where: { batchId } });
+        const reviewTypes = new Map(storedReviews.map((review) => [review.sourceRowIndex, review.type]));
+        const completedReportRows: ReportRow[] = [];
+        for (const row of storedRows) {
+          if (row.outcome === "INVALID") completedReportRows.push({ index: row.sourceRowIndex, kind: "INVALID", errors: invalidMessages(row.errorsJson) });
+          if (row.outcome === "EXACT_DUPLICATE") completedReportRows.push({ index: row.sourceRowIndex, kind: "EXACT_DUPLICATE", errors: ["Matching registration already exists; skipped without overwriting."] });
+          if (row.outcome === "HELD_FOR_REVIEW") completedReportRows.push({ index: row.sourceRowIndex, kind: reviewTypes.get(row.sourceRowIndex) ?? "SAME_CONTACT_DIFF_NAME", errors: ["Flagged for administrator review; not inserted."] });
+        }
+
+        let errorReportPath: string | null = null;
+        try { errorReportPath = await writeErrorReport(batchId, completedReportRows); } catch (reportError) { console.error("REPORT_WRITE_ERROR", reportError); }
+        if (errorReportPath) await tx.importBatch.update({ where: { id: batchId }, data: { errorReportPath } });
+        return summaryFromBatch(batch, actorId, administrator);
+      }
 
       const rows = await readBatchRows(batch);
       const validationErrors = validateRows(rows).filter((v) => v.errors.length);
@@ -264,7 +294,7 @@ async function commitImportInner(batchId: string, actorId: string): Promise<Impo
       const registrationInserts: Prisma.RegistrationCreateManyInput[] = [];
       const importedRows: Prisma.ImportedRowCreateManyInput[] = [];
       const reviews: Prisma.DuplicateReviewCreateManyInput[] = [];
-      const reportRows: { index: number; kind: string; errors: string[] }[] = [];
+      const reportRows: ReportRow[] = [];
       let importedCount = 0;
       let exactDuplicates = 0;
       let possibleDuplicates = 0;

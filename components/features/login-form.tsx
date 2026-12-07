@@ -104,7 +104,7 @@ export function LoginForm() {
             type="button"
             aria-label={showPassword ? "Hide password" : "Show password"}
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
+            className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
@@ -113,11 +113,11 @@ export function LoginForm() {
       </div>
 
       <div className="flex items-center justify-between gap-3">
-        <label className="flex items-center gap-2 text-sm text-slate-600">
-          <input type="checkbox" className="h-4 w-4 rounded border-slate-300 accent-[#8a6a35]" {...register("rememberMe")} />
+        <label className="flex min-h-11 items-center gap-2 text-sm text-slate-600">
+          <input type="checkbox" className="h-5 w-5 rounded border-slate-300 accent-[#8a6a35]" {...register("rememberMe")} />
           Remember me
         </label>
-        <Link href="/forgot-password" className="text-sm font-medium text-[#8a6a35] hover:underline">
+        <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-sm font-medium text-[#8a6a35] hover:underline">
           Forgot password?
         </Link>
       </div>

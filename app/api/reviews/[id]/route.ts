@@ -34,6 +34,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/reviews/[id
   } catch (error) {
     if (error instanceof ForbiddenError) return NextResponse.json({ error: error.message }, { status: 403 });
     if (error instanceof ReviewConflictError) return NextResponse.json({ error: error.message }, { status: 409 });
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not resolve review" }, { status: 400 });
+    const safeDomainMessages = ["Enter a new contact number.", "Full name cannot be empty."]; const rawMessage = error instanceof Error ? error.message : ""; return NextResponse.json({ error: safeDomainMessages.includes(rawMessage) ? rawMessage : "Could not resolve this review. No existing records were changed." }, { status: 400 });
   }
 }

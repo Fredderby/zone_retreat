@@ -32,6 +32,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/users/[id]
       entityId: id,
       details: { before: { role: before.role, active: before.active }, after: parsed.data },
     });
+    if (parsed.data.role && parsed.data.role !== before.role) await logAudit({ userId: actor.id, action: "PERMISSION_CHANGED", entityType: "User", entityId: id, details: { beforeRole: before.role, afterRole: parsed.data.role } });
     return NextResponse.json(user);
   } catch (error) {
     if (error instanceof ForbiddenError) return NextResponse.json({ error: error.message }, { status: 403 });
