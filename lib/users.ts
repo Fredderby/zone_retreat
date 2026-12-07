@@ -62,32 +62,36 @@ export async function issueResetToken(
 
 export async function resetPassword(token: string, password: string): Promise<void> {
   if (password.length < 12) throw new Error("Password must be at least 12 characters");
+  const passwordHash = await bcrypt.hash(password, 12);
 
-  await prisma.$transaction(async (tx) => {
-    const record = await tx.passwordResetToken.findUnique({
-      where: { tokenHash: hashToken(token) },
-    });
-    if (!record || record.usedAt || record.expiresAt < new Date()) {
-      throw new Error("This reset link is invalid or has expired");
-    }
+  await prisma.$transaction(
+    async (tx) => {
+      const record = await tx.passwordResetToken.findUnique({
+        where: { tokenHash: hashToken(token) },
+      });
+      if (!record || record.usedAt || record.expiresAt < new Date()) {
+        throw new Error("This reset link is invalid or has expired");
+      }
 
-    const claimed = await tx.passwordResetToken.updateMany({
-      where: { id: record.id, usedAt: null },
-      data: { usedAt: new Date() },
-    });
-    if (claimed.count !== 1) throw new Error("This reset link has already been used");
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: { id: record.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      if (claimed.count !== 1) throw new Error("This reset link has already been used");
 
-    await tx.user.update({
-      where: { id: record.userId },
-      data: { passwordHash: await bcrypt.hash(password, 12) },
-    });
-    await tx.auditLog.create({
-      data: {
-        userId: record.userId,
-        action: "PASSWORD_RESET",
-        entityType: "User",
-        entityId: record.userId,
-      },
-    });
-  });
+      await tx.user.update({
+        where: { id: record.userId },
+        data: { passwordHash },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId: record.userId,
+          action: "PASSWORD_RESET",
+          entityType: "User",
+          entityId: record.userId,
+        },
+      });
+    },
+    { timeout: 20000, maxWait: 10000 },
+  );
 }
