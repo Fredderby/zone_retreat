@@ -88,7 +88,7 @@ function countValue(value: string | undefined): number | null {
   return match ? Number(match[0]) : null;
 }
 
-function buildRegistration(
+export function buildRegistration(
   raw: Record<FieldKey, string>,
   sourceRowIndex: number,
   batchId: string,
