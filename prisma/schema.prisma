@@ -1,0 +1,320 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  REGISTRATION_OFFICER
+  CATERING_OFFICER
+  VIEWER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  UNKNOWN
+}
+
+enum AttendanceIntention {
+  YES
+  NO
+  UNKNOWN
+}
+
+enum AttendanceMode {
+  FULL
+  PARTIAL
+  UNKNOWN
+}
+
+enum ChurchStatus {
+  PASTOR_MINISTER
+  CHURCH_WORKER
+  OTHER
+  UNKNOWN
+}
+
+enum TriState {
+  NONE_REPORTED
+  REPORTED
+  UNKNOWN
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  VERIFIED
+}
+
+enum RegistrationSource {
+  IMPORT
+  MANUAL
+}
+
+enum ImportBatchStatus {
+  PREVIEW
+  COMPLETED
+  FAILED
+}
+
+enum RowOutcome {
+  IMPORTED
+  EXACT_DUPLICATE
+  INVALID
+  HELD_FOR_REVIEW
+}
+
+enum ReviewType {
+  SAME_CONTACT_DIFF_NAME
+  SAME_NAME_DIFF_CONTACT
+  MISSING_CONTACT
+}
+
+enum ReviewStatus {
+  PENDING
+  KEPT_AS_IS
+  CORRECTED
+  DISMISSED
+}
+
+enum BackupStatus {
+  CREATING
+  COMPLETED
+  FAILED
+}
+
+enum BackupType {
+  MANUAL
+  AUTO
+  SAFETY
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique @db.VarChar(191)
+  name         String    @db.VarChar(191)
+  passwordHash String    @db.VarChar(255)
+  role         UserRole  @default(VIEWER)
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([role])
+}
+
+model PasswordResetToken {
+  id          String    @id @default(cuid())
+  userId      String    @db.VarChar(64)
+  tokenHash   String    @unique @db.VarChar(64)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdById String?   @db.VarChar(64)
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  identity  String   @db.VarChar(191)
+  ip        String?  @db.VarChar(64)
+  succeeded Boolean
+  createdAt DateTime @default(now())
+
+  @@index([identity, createdAt])
+  @@index([createdAt])
+}
+
+model Registration {
+  id                       String             @id @default(cuid())
+  registrationCode         String             @unique @db.VarChar(32)
+  submittedAtRaw           String?            @db.VarChar(64)
+  submittedAt              DateTime?
+  email                    String?            @db.VarChar(191)
+  fullNameRaw              String             @db.VarChar(255)
+  normalizedName           String             @db.VarChar(191)
+  genderRaw                String?            @db.VarChar(64)
+  gender                   Gender             @default(UNKNOWN)
+  ageGroupRaw              String?            @db.VarChar(64)
+  ageGroup                 String?            @db.VarChar(64)
+  contactRaw               String?            @db.VarChar(64)
+  normalizedPhone          String?            @db.VarChar(32)
+  phoneHash                String?            @db.VarChar(64)
+  whatsappRaw              String?            @db.VarChar(64)
+  normalizedWhatsapp       String?            @db.VarChar(32)
+  residentialArea          String?            @db.VarChar(191)
+  localAssemblyRaw         String?            @db.VarChar(191)
+  normalizedLocalAssembly  String?            @db.VarChar(191)
+  districtRaw              String?            @db.VarChar(191)
+  normalizedDistrict       String?            @db.VarChar(191)
+  regionGroupRaw           String?            @db.VarChar(191)
+  normalizedRegionGroup    String?            @db.VarChar(191)
+  departmentUnit           String?            @db.VarChar(191)
+  churchStatusRaw          String?            @db.VarChar(128)
+  churchStatus             ChurchStatus       @default(UNKNOWN)
+  intentionRaw             String?            @db.VarChar(64)
+  intention                AttendanceIntention @default(UNKNOWN)
+  attendanceModeRaw        String?            @db.VarChar(64)
+  attendanceMode           AttendanceMode     @default(UNKNOWN)
+  partialAttendanceDays    String?            @db.Text
+  hasDependantsRaw         String?            @db.VarChar(64)
+  hasDependants            TriState           @default(UNKNOWN)
+  dependantsCount          Int?
+  allergiesRaw             String?            @db.VarChar(128)
+  allergiesStatus          TriState           @default(UNKNOWN)
+  allergensSpecified       String?            @db.Text
+  avoidancesRaw            String?            @db.VarChar(128)
+  avoidanceStatus          TriState           @default(UNKNOWN)
+  avoidancesSpecified      String?            @db.Text
+  accommodationRaw         String?            @db.VarChar(128)
+  accommodationStatus      TriState           @default(UNKNOWN)
+  accommodationDetails     String?            @db.Text
+  assistanceRaw            String?            @db.VarChar(128)
+  assistanceStatus         TriState           @default(UNKNOWN)
+  assistanceDetails        String?            @db.Text
+  verificationStatus       VerificationStatus @default(UNVERIFIED)
+  verifiedAt               DateTime?
+  verifiedById             String?            @db.VarChar(64)
+  source                   RegistrationSource @default(IMPORT)
+  importBatchId            String?
+  sourceRowIndex           Int?
+  createdAt                DateTime           @default(now())
+  updatedAt                DateTime           @updatedAt
+  createdById              String?            @db.VarChar(64)
+  updatedById              String?            @db.VarChar(64)
+
+  importBatch    ImportBatch?       @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  events         VerificationEvent[]
+
+  @@unique([normalizedName, normalizedPhone])
+  @@index([normalizedPhone])
+  @@index([phoneHash])
+  @@index([normalizedName])
+  @@index([normalizedRegionGroup])
+  @@index([normalizedDistrict])
+  @@index([normalizedLocalAssembly])
+  @@index([verificationStatus])
+  @@index([gender])
+  @@index([ageGroup])
+  @@index([churchStatus])
+  @@index([intention])
+  @@index([createdAt])
+}
+
+model ImportBatch {
+  id                String            @id @default(cuid())
+  fileName          String            @db.VarChar(255)
+  fileHash          String            @unique @db.VarChar(64)
+  fileSize          Int
+  originalPath      String            @db.VarChar(512)
+  uploadedById      String            @db.VarChar(64)
+  uploadedAt        DateTime          @default(now())
+  totalRows         Int               @default(0)
+  importedCount     Int               @default(0)
+  exactDuplicates   Int               @default(0)
+  possibleDuplicates Int              @default(0)
+  invalidCount      Int               @default(0)
+  status            ImportBatchStatus @default(PREVIEW)
+  errorReportPath   String?           @db.VarChar(512)
+  createdAt         DateTime          @default(now())
+
+  rows          ImportedRow[]
+  reviews       DuplicateReview[]
+  registrations Registration[]
+}
+
+model ImportedRow {
+  id              String     @id @default(cuid())
+  batchId         String
+  sourceRowIndex  Int
+  rawJson         String     @db.Text
+  outcome         RowOutcome
+  errorsJson      String?    @db.Text
+  registrationId  String?    @db.VarChar(64)
+  createdAt       DateTime   @default(now())
+
+  batch ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, sourceRowIndex])
+}
+
+model DuplicateReview {
+  id                     String       @id @default(cuid())
+  batchId                String
+  sourceRowIndex         Int
+  type                   ReviewType
+  candidateJson          String       @db.Text
+  existingRegistrationId String?      @db.VarChar(64)
+  status                 ReviewStatus @default(PENDING)
+  resolvedById           String?      @db.VarChar(64)
+  resolvedAt             DateTime?
+  resolutionNotes        String?      @db.Text
+  createdRegistrationId  String?      @db.VarChar(64)
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  batch ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([type])
+}
+
+model VerificationEvent {
+  id               String             @id @default(cuid())
+  registrationId   String
+  fromStatus       VerificationStatus
+  toStatus         VerificationStatus
+  reason           String?            @db.Text
+  actorId          String             @db.VarChar(64)
+  createdAt        DateTime           @default(now())
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@index([registrationId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?  @db.VarChar(64)
+  action     String   @db.VarChar(128)
+  entityType String   @db.VarChar(128)
+  entityId   String?  @db.VarChar(64)
+  detailsJson String? @db.Text
+  ip         String?  @db.VarChar(64)
+  userAgent  String?  @db.Text
+  createdAt  DateTime @default(now())
+
+  @@index([action, createdAt])
+  @@index([entityType, entityId])
+  @@index([userId, createdAt])
+}
+
+model BackupRecord {
+  id             String       @id @default(cuid())
+  fileName       String       @db.VarChar(255)
+  path           String       @db.VarChar(512)
+  sizeBytes      Int
+  status         BackupStatus @default(CREATING)
+  type           BackupType   @default(MANUAL)
+  checksumSha256 String?      @db.VarChar(64)
+  createdById    String       @db.VarChar(64)
+  createdAt      DateTime     @default(now())
+  restoredAt     DateTime?
+  notes          String?      @db.Text
+
+  @@index([createdAt])
+  @@index([status])
+}
+
+model AppSetting {
+  key         String   @id @db.VarChar(128)
+  valueJson   String   @db.Text
+  updatedById String?  @db.VarChar(64)
+  updatedAt   DateTime @updatedAt
+}

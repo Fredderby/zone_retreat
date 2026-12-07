@@ -4,6 +4,7 @@ node_modules/
 out/
 build/
 dist/
+generated/
 *.tsbuildinfo
 next-env.d.ts
 
