@@ -29,7 +29,7 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
   return {
     databaseUrl: buildDatabaseUrl(raw),
     nextAuthSecret: raw.NEXTAUTH_SECRET?.trim() || raw.SECRET_KEY?.trim() || "",
-    nextAuthUrl: raw.NEXTAUTH_URL?.trim() || "http://localhost:3000",
+    nextAuthUrl: raw.NEXTAUTH_URL?.trim() || "http://localhost:3003",
   };
 }
 
