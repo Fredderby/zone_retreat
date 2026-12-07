@@ -1,0 +1,49 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { BadgeCheck, BookUser, CalendarCheck, Church, GitPullRequest, HeartPulse, House, Salad, UserCheck, UserX, Users, UtensilsCrossed } from "lucide-react";
+import { BarDistributionChart, PieDistributionChart, TrendChart } from "./charts";
+import { RecentRegistrations } from "./recent-registrations";
+import { StatCard } from "./stat-card";
+
+type DashboardData = { summary: any; charts: any; recentRegistrations: any[] };
+
+export function DashboardClient() {
+  const query = useQuery({ queryKey: ["dashboard"], queryFn: async () => { const r = await fetch("/api/dashboard"); if (!r.ok) throw new Error("Could not load dashboard"); return r.json() as Promise<DashboardData>; } });
+  const summary = query.data?.summary ?? { total: 0, verified: 0, pendingVerification: 0, male: 0, female: 0, fullAttendance: 0, partialAttendance: 0, withDependants: 0, dietaryRequirements: 0, accommodationRequests: 0, assistanceRequests: 0, percentages: {} };
+  const charts = query.data?.charts ?? { byRegion: [], byGender: [], byAgeGroup: [], byChurchStatus: [], byAssembly: [], attendanceSplit: [], dailyTrend: [] };
+  const recent = query.data?.recentRegistrations ?? [];
+  const p = summary.percentages ?? {};
+
+  return (
+    <div className="mx-auto max-w-[1500px] space-y-5 px-1 py-2">
+      <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">December 2026 Retreat</h1><p className="mt-1 text-sm text-slate-500">Live registration, verification, dietary and welfare insights.</p></div>{query.isFetching && <span className="text-xs text-slate-500">Updating…</span>}</div>
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Total Registrations" value={summary.total} icon={Users} />
+        <StatCard title="Verified Attendees" value={summary.verified} icon={UserCheck} percentage={p.verified ?? 0} />
+        <StatCard title="Pending Verification" value={summary.pendingVerification} icon={UserX} percentage={p.pendingVerification ?? 0} />
+        <StatCard title="Male Registrations" value={summary.male} icon={BookUser} percentage={p.male ?? 0} />
+        <StatCard title="Female Registrations" value={summary.female} icon={HeartPulse} percentage={p.female ?? 0} />
+        <StatCard title="Full Retreat Attendance" value={summary.fullAttendance} icon={CalendarCheck} percentage={p.fullAttendance ?? 0} />
+        <StatCard title="Partial Retreat Attendance" value={summary.partialAttendance} icon={GitPullRequest} percentage={p.partialAttendance ?? 0} />
+        <StatCard title="Registrations with Dependants" value={summary.withDependants} icon={Users} percentage={p.withDependants ?? 0} />
+        <StatCard title="Special Dietary Requirements" value={summary.dietaryRequirements} icon={Salad} percentage={p.dietaryRequirements ?? 0} />
+        <StatCard title="Accommodation Requests" value={summary.accommodationRequests} icon={House} percentage={p.accommodationRequests ?? 0} />
+        <StatCard title="Special Assistance Requests" value={summary.assistanceRequests} icon={BadgeCheck} percentage={p.assistanceRequests ?? 0} />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <BarDistributionChart title="Registrations by Region/Group" data={charts.byRegion} />
+        <PieDistributionChart title="Registrations by Gender" data={charts.byGender} />
+        <BarDistributionChart title="Registrations by Age Group" data={charts.byAgeGroup} />
+        <BarDistributionChart title="Registrations by Church Status" data={charts.byChurchStatus} />
+        <BarDistributionChart title="Registrations by Local Assembly" data={charts.byAssembly} />
+        <PieDistributionChart title="Full versus Partial Attendance" data={charts.attendanceSplit} />
+        <div className="xl:col-span-2"><TrendChart title="Daily Registration Trends" data={charts.dailyTrend} /></div>
+      </div>
+
+      <RecentRegistrations registrations={recent} />
+    </div>
+  );
+}
