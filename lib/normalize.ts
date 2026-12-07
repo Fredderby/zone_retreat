@@ -41,8 +41,8 @@ const headerAliases: Record<FieldKey, string[]> = {
   localAssembly: ["local assembly", "assembly"],
   district: ["district"],
   regionGroup: ["region/group", "region / group", "region group", "region", "group"],
-  departmentUnit: ["department/unit (if applicable)", "department/unit", "department / unit (if applicable)", "department unit", "department", "unit"],
-  churchStatus: ["your status", "church status", "status"],
+  departmentUnit: ["department/unit (if applicable)", "department/unit", "department / unit (if applicable)", "department unit", "department", "unit", "enter your role in the church", "role in the church", "role"],
+  churchStatus: ["your status", "church status", "status", "select your category", "category"],
   intention: [
     "do you intend to participate in the december 2026 retreat?",
     "do you intend to participate in the december 2026 retreat",

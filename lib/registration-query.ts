@@ -14,7 +14,7 @@ function normalizedCategory(value: string | undefined): string | null {
   return value.normalize("NFKC").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function clean(value: unknown): string | null { return value == null || String(value).trim() === "" ? null : String(value); }
+function rawDb(value: string | undefined): string { return value ?? ""; }
 
 function serializeRegistration(reg: Registration): RegistrationRow {
   const output: RegistrationRow = {};
@@ -116,61 +116,51 @@ export async function updateRegistration(id: string, input: RegistrationEditInpu
   }
 
   const derived = buildRegistration(raw, existing.sourceRowIndex ?? 0, existing.importBatchId ?? "", actorId);
-  const updateData: Prisma.RegistrationUpdateInput = {
-    submittedAtRaw: clean(raw.timestamp),
-    submittedAt: derived.submittedAt,
-    email: clean(raw.email),
-    fullNameRaw: derived.fullNameRaw,
-    normalizedName: derived.normalizedName,
-    genderRaw: clean(raw.gender),
-    gender: derived.gender,
-    ageGroupRaw: clean(raw.ageGroup),
-    ageGroup: derived.ageGroup,
-    contactRaw: clean(raw.contactNumber),
-    normalizedPhone: derived.normalizedPhone,
-    phoneHash: derived.phoneHash,
-    whatsappRaw: clean(raw.whatsappNumber),
-    normalizedWhatsapp: derived.normalizedWhatsapp,
-    residentialArea: clean(raw.residentialArea),
-    localAssemblyRaw: clean(raw.localAssembly),
-    normalizedLocalAssembly: derived.normalizedLocalAssembly,
-    districtRaw: clean(raw.district),
-    normalizedDistrict: derived.normalizedDistrict,
-    regionGroupRaw: clean(raw.regionGroup),
-    normalizedRegionGroup: derived.normalizedRegionGroup,
-    departmentUnit: clean(raw.departmentUnit),
-    churchStatusRaw: clean(raw.churchStatus),
-    churchStatus: derived.churchStatus,
-    intentionRaw: clean(raw.intention),
-    intention: derived.intention,
-    attendanceModeRaw: clean(raw.attendanceMode),
-    attendanceMode: derived.attendanceMode,
-    partialAttendanceDays: clean(raw.partialAttendanceDays),
-    hasDependantsRaw: clean(raw.hasDependants),
-    hasDependants: derived.hasDependants,
-    dependantsCount: derived.dependantsCount,
-    allergiesRaw: clean(raw.allergies),
-    allergiesStatus: derived.allergiesStatus,
-    allergensSpecified: clean(raw.allergensSpecified),
-    avoidancesRaw: clean(raw.avoidances),
-    avoidanceStatus: derived.avoidanceStatus,
-    avoidancesSpecified: clean(raw.avoidances), // original wording, never infer absence
-    accommodationRaw: clean(raw.accommodation),
-    accommodationStatus: derived.accommodationStatus,
-    accommodationDetails: clean(raw.accommodationDetails),
-    assistanceRaw: clean(raw.assistance),
-    assistanceStatus: derived.assistanceStatus,
-    assistanceDetails: clean(raw.assistanceDetails),
-    updatedById: actorId,
-  };
+  const supplied = new Set(Object.entries(input).filter(([, value]) => value !== undefined).map(([key]) => key));
+  const has = (key: FieldKey) => supplied.has(key);
+  const updateData: Prisma.RegistrationUpdateInput = {};
+  if (supplied.size) updateData.updatedById = actorId;
 
-  const updated = await prisma.registration.update({ where: { id }, data: updateData });
+  if (supplied.has("fullName") && !(raw.fullName ?? "").trim()) throw new Error("Full name cannot be empty.");
+
+  if (has("timestamp")) { updateData.submittedAtRaw = rawDb(raw.timestamp); updateData.submittedAt = derived.submittedAt; }
+  if (has("email")) updateData.email = rawDb(raw.email);
+  if (has("fullName")) { updateData.fullNameRaw = rawDb(raw.fullName); updateData.normalizedName = derived.normalizedName; }
+  if (has("gender")) { updateData.genderRaw = rawDb(raw.gender); updateData.gender = derived.gender; }
+  if (has("ageGroup")) { updateData.ageGroupRaw = rawDb(raw.ageGroup); updateData.ageGroup = derived.ageGroup; }
+  if (has("contactNumber")) { updateData.contactRaw = rawDb(raw.contactNumber); updateData.normalizedPhone = derived.normalizedPhone; updateData.phoneHash = derived.phoneHash; }
+  if (has("whatsappNumber")) { updateData.whatsappRaw = rawDb(raw.whatsappNumber); updateData.normalizedWhatsapp = derived.normalizedWhatsapp; }
+  if (has("residentialArea")) updateData.residentialArea = rawDb(raw.residentialArea);
+  if (has("localAssembly")) { updateData.localAssemblyRaw = rawDb(raw.localAssembly); updateData.normalizedLocalAssembly = derived.normalizedLocalAssembly; }
+  if (has("district")) { updateData.districtRaw = rawDb(raw.district); updateData.normalizedDistrict = derived.normalizedDistrict; }
+  if (has("regionGroup")) { updateData.regionGroupRaw = rawDb(raw.regionGroup); updateData.normalizedRegionGroup = derived.normalizedRegionGroup; }
+  if (has("departmentUnit")) updateData.departmentUnit = rawDb(raw.departmentUnit);
+  if (has("churchStatus")) { updateData.churchStatusRaw = rawDb(raw.churchStatus); updateData.churchStatus = derived.churchStatus; }
+  if (has("intention")) updateData.intentionRaw = rawDb(raw.intention); if (has("intention")) updateData.intention = derived.intention;
+  if (has("intention") || has("attendanceMode") || has("partialAttendanceDays")) updateData.attendanceMode = derived.attendanceMode;
+  if (has("attendanceMode")) updateData.attendanceModeRaw = rawDb(raw.attendanceMode);
+  if (has("partialAttendanceDays")) updateData.partialAttendanceDays = rawDb(raw.partialAttendanceDays);
+  if (has("hasDependants")) { updateData.hasDependantsRaw = rawDb(raw.hasDependants); updateData.hasDependants = derived.hasDependants; updateData.dependantsCount = derived.dependantsCount; }
+  if (has("dependantsCount")) updateData.dependantsCount = derived.dependantsCount;
+  if (has("allergies")) { updateData.allergiesRaw = rawDb(raw.allergies); updateData.allergiesStatus = derived.allergiesStatus; }
+  if (has("allergies") || has("allergensSpecified")) updateData.allergiesStatus = derived.allergiesStatus;
+  if (has("allergensSpecified")) updateData.allergensSpecified = rawDb(raw.allergensSpecified);
+  if (has("avoidances")) { updateData.avoidancesRaw = rawDb(raw.avoidances); updateData.avoidancesSpecified = rawDb(raw.avoidances); updateData.avoidanceStatus = derived.avoidanceStatus; }
+  if (has("accommodation")) { updateData.accommodationRaw = rawDb(raw.accommodation); updateData.accommodationStatus = derived.accommodationStatus; }
+  if (has("accommodation") || has("accommodationDetails")) updateData.accommodationStatus = derived.accommodationStatus;
+  if (has("accommodationDetails")) updateData.accommodationDetails = rawDb(raw.accommodationDetails);
+  if (has("assistance")) { updateData.assistanceRaw = rawDb(raw.assistance); updateData.assistanceStatus = derived.assistanceStatus; }
+  if (has("assistance") || has("assistanceDetails")) updateData.assistanceStatus = derived.assistanceStatus;
+  if (has("assistanceDetails")) updateData.assistanceDetails = rawDb(raw.assistanceDetails);
+
+  let updated = existing;
+  if (supplied.size) updated = await prisma.registration.update({ where: { id }, data: updateData });
   await logAudit({
     userId: actorId,
     action: "REGISTRATION_EDIT",
     entityType: "Registration",
     entityId: id,
-    details: { changedFields: Object.keys(input), registrationCode: updated.registrationCode },
+    details: { changedFields: [...supplied], registrationCode: updated.registrationCode },
   });
   return serializeRegistration(updated);
 }

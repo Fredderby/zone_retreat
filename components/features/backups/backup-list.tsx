@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DatabaseBackup, Download, LoaderCircle, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeader } from "@/components/layout/page-header";
 import { invalidateFor, queryKeys } from "@/lib/query/keys";
 
 type Backup = { id: string; fileName: string; createdAt: string; sizeBytes: number; status: string; createdById: string; administrator?: string | null; type: string; checksumSha256?: string | null };
@@ -35,11 +36,11 @@ export function BackupList() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-1 py-2">
-      <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">Backup &amp; Restore</h1><p className="mt-1 text-sm text-slate-500">Protected logical MySQL backups. Backup files are never publicly exposed.</p></div><button type="button" onClick={() => setConfirming(true)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#0b1f3a] px-5 text-sm font-bold text-white shadow-sm hover:bg-[#12325c]"><DatabaseBackup className="h-4 w-4" />CREATE BACKUP NOW</button></div>
-      <div className="grid gap-4 sm:grid-cols-3"><div className="rounded-xl border bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Backups</p><p className="mt-2 text-2xl font-semibold">{backups.filter((b) => b.status === "COMPLETED").length}</p></div><div className="rounded-xl border bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Storage protected</p><p className="mt-2 flex items-center gap-2 text-lg font-semibold"><ShieldCheck className="h-5 w-5 text-green-700" />Server-side only</p></div><div className="rounded-xl border bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Total backup size</p><p className="mt-2 text-2xl font-semibold">{size(backups.reduce((sum, b) => sum + (b.sizeBytes ?? 0), 0))}</p></div></div>
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[1100px] text-sm">
-          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="p-3 text-left">Backup filename</th><th className="p-3 text-left">Date &amp; time</th><th className="p-3 text-left">Size</th><th className="p-3 text-left">Status</th><th className="p-3 text-left">Administrator</th><th className="p-3 text-right">Actions</th></tr></thead>
+      <PageHeader eyebrow="Resilience" title="Backup & Restore" description="Protected logical MySQL snapshots with checksum verification, safety backups and guarded restoration." actions={<button type="button" onClick={() => setConfirming(true)} className="header-action-primary"><DatabaseBackup className="h-4 w-4" />Create backup now</button>} meta={<><span>{backups.filter((b) => b.status === "COMPLETED").length.toLocaleString()} completed</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Protected server storage</span></>} />
+      <div className="grid gap-4 sm:grid-cols-3"><div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">Backups</p><p className="mt-2 text-[2rem] font-semibold leading-none tracking-[-0.04em]">{backups.filter((b) => b.status === "COMPLETED").length}</p></div><div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">Storage protected</p><p className="mt-2 flex items-center gap-2 text-lg font-semibold"><ShieldCheck className="h-5 w-5 text-emerald-700" />Server-side only</p></div><div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">Total backup size</p><p className="mt-2 text-[2rem] font-semibold leading-none tracking-[-0.04em]">{size(backups.reduce((sum, b) => sum + (b.sizeBytes ?? 0), 0))}</p></div></div>
+      <div className="executive-table-wrap">
+        <table className="executive-table min-w-[1100px]">
+          <thead><tr><th className="p-3 text-left">Backup filename</th><th className="p-3 text-left">Date &amp; time</th><th className="p-3 text-left">Size</th><th className="p-3 text-left">Status</th><th className="p-3 text-left">Administrator</th><th className="p-3 text-right">Actions</th></tr></thead>
           <tbody className="divide-y divide-slate-100">
             {!backups.length ? <tr><td colSpan={6} className="p-8 text-center text-slate-500">No backups yet. Create your first backup.</td></tr> : backups.map((backup) => (
               <tr key={backup.id} className="hover:bg-slate-50">

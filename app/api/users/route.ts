@@ -30,7 +30,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const actor = await requirePermission("users:write");
-    const parsed = createSchema.safeParse(await request.json());
+    const parsed = createSchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) return NextResponse.json({ error: "Invalid user details" }, { status: 400 });
 
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);

@@ -1,25 +1,38 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FIELD_KEYS } from "../../lib/normalize";
+import { buildRegistration } from "../../lib/import/commit";
 import { InvalidWorkbookError, parseWorkbook } from "../../lib/import/parse";
 import { validateRows } from "../../lib/import/validate";
 
-const WORKBOOK = "C:\\Users\\fredk\\Downloads\\December_2026_Retreat_Registrations.xlsx";
+const WORKBOOK = new URL("../fixtures/new-form-responses.csv", import.meta.url);
 
 describe("parseWorkbook", () => {
-  it("maps all 25 columns of the supplied workbook", () => {
+  it("maps all 25 columns of the current form layout", () => {
     const buffer = readFileSync(WORKBOOK);
-    const parsed = parseWorkbook(buffer, "December_2026_Retreat_Registrations.xlsx");
+    const parsed = parseWorkbook(buffer, "new-form-responses.csv");
 
-    expect(parsed.sheetName).toBe("Retreat Registrations");
-    expect(parsed.totalRows).toBe(25);
+    expect(parsed.totalRows).toBe(2);
+    expect(parsed.headers).toHaveLength(25);
     expect(FIELD_KEYS.every((key) => parsed.rows.every((row) => key in row.values))).toBe(true);
     expect(FIELD_KEYS).toHaveLength(25);
     expect(FIELD_KEYS.filter((key) => !(key in parsed.rows[0].values))).toEqual([]);
 
-    expect(parsed.rows[0].values.fullName).toBe("Jerry Adjin-Tettey");
-    expect(parsed.rows[0].values.contactNumber).toBe("0244019196");
+    expect(parsed.rows[0].values.fullName).toBe("Ada Mensah");
+    expect(parsed.rows[0].values.contactNumber).toBe("0200000001");
+    expect(parsed.rows[0].values.regionGroup).toBe("Tema");
+    expect(parsed.rows[0].values.departmentUnit).toBe("Member");
+    expect(parsed.rows[0].values.churchStatus).toBe("Adult");
+    expect(parsed.rows[0].values.ageGroup).toContain("–");
+    expect(parsed.rows[1].values.fullName).toBe("Kofi Boateng");
+    expect(parsed.rows[1].values.departmentUnit).toBe("Pastor");
     expect(parsed.fileHash).toMatch(/^[a-f0-9]{64}$/);
+
+    const built = parsed.rows.map((row) => buildRegistration(row.values, row.index, "test-batch", "test-actor"));
+    expect(built[0].churchStatus).toBe("OTHER");
+    expect(built[1].churchStatus).toBe("PASTOR_MINISTER");
+    expect(built[0].churchStatusRaw).toBe("Adult");
+    expect(built[0].ageGroup).toBe("26-40 years");
   });
 
   it("rejects random bytes as BAD_FORMAT", () => {

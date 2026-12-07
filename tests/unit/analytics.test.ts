@@ -27,6 +27,14 @@ describe("analytics", () => {
     expect(find(sections, "dependants")?.metrics?.totalDependants).toBe(5);
   });
 
+  it("groups case/spelling display-label variants into one unique row", () => {
+    const base = fixtures[0]; const departments = ["Children", "CHILDREN", "children"];
+    const sections = aggregateAnalytics(departments.map((departmentUnit) => ({ ...base, departmentUnit })));
+    const departmentRows = find(sections, "departmentalDistribution")?.rows ?? [];
+    expect(departmentRows.map((row) => row.name)).toEqual(["Children"]); expect(departmentRows[0]?.value).toBe(3);
+    for (const section of sections) expect(new Set(section.rows.map((row) => row.name)).size).toBe(section.rows.length);
+  });
+
   it("builds a valid xlsx workbook with one sheet per category", () => {
     const report = { total: fixtures.length, filters: {}, sections: aggregateAnalytics(fixtures) };
     const buffer = buildAnalyticsWorkbook(report);

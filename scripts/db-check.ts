@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { assertDatabaseConnection, prisma } from "../lib/db";
+import { safeLogError } from "../lib/safe-error";
 
 assertDatabaseConnection()
   .then(async () => {
@@ -7,7 +8,7 @@ assertDatabaseConnection()
     await prisma.$disconnect();
   })
   .catch(async (error: unknown) => {
-    console.error(error instanceof Error ? error.message : error);
+    console.error("Database connection failed", safeLogError(error));
     await prisma.$disconnect();
     process.exit(1);
   });

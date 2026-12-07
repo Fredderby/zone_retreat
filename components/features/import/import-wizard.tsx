@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, FileSpreadsheet, LoaderCircle, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeader } from "@/components/layout/page-header";
 import { invalidateFor } from "@/lib/query/keys";
 import { PreviewTable } from "./preview-table";
 
@@ -21,6 +22,7 @@ type PreviewResponse = {
 };
 
 type ImportSummary = {
+  batchId: string;
   totalRows: number;
   imported: number;
   exactDuplicates: number;
@@ -92,16 +94,13 @@ export function ImportWizard() {
 
   return (
     <div data-wizard="import" data-hydrated={hydrated ? "true" : "false"} className="mx-auto max-w-6xl px-1 py-2">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Excel registration import</h1>
-        <p className="mt-1 text-sm text-slate-500">Upload .xlsx, .xls or CSV. Nothing is inserted until you confirm.</p>
-      </div>
+      <PageHeader eyebrow="Data intake" title="Excel registration import" description="Upload .xlsx, .xls or CSV and validate every original field before a single record is inserted." meta={<><span>25-field mapping</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Preview before commit</span></>} />
 
-      <ol className="mb-6 flex flex-wrap gap-2">
+      <ol className="mt-5 flex flex-wrap gap-2">
         {steps.map((label, i) => {
           const n = i + 1;
           return (
-            <li key={label} className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium ${step === n ? "bg-blue-600 text-white" : step > n ? "bg-green-50 text-green-700" : "bg-white text-slate-500"}`}>
+            <li key={label} className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors ${step === n ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm" : step > n ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-[var(--border)] bg-white/55 text-[var(--muted-foreground)]"}`}>
               <span className="flex h-5 w-5 items-center justify-center rounded-full border border-current text-[10px]">{step > n ? "✓" : n}</span>
               {label}
             </li>
@@ -121,7 +120,7 @@ export function ImportWizard() {
           <UploadCloud className="mx-auto h-10 w-10 text-blue-600" />
           <p className="mt-4 text-base font-semibold text-slate-800">Drop a registration workbook here</p>
           <p className="mt-1 text-sm text-slate-500">.xlsx, .xls, .csv · maximum 10 MB · all 25 fields must be present</p>
-          <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#0b1f3a] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+          <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2.5 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm disabled:opacity-60">
             {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}
             Select file
           </button>
@@ -130,7 +129,7 @@ export function ImportWizard() {
       )}
 
       {step > 1 && step < 6 && preview && (
-        <div className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="premium-card space-y-5 p-5">
           {fileName && <p className="text-sm font-medium text-slate-700">{fileName}</p>}
 
           {step === 2 && <PreviewTable rows={preview.preview} />}
@@ -163,17 +162,17 @@ export function ImportWizard() {
           <div className="flex items-center justify-between border-t border-slate-100 pt-4">
             <button type="button" onClick={() => setStep((s) => s - 1)} disabled={busy || step === 1} className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-40">Back</button>
             <div className="flex gap-2">
-              {step === 2 && <button type="button" onClick={() => setStep(3)} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Continue</button>}
-              {step === 3 && <button type="button" onClick={checkDuplicates} disabled={busy} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Check duplicates</button>}
-              {step === 4 && <button type="button" onClick={() => setStep(5)} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Continue</button>}
-              {step === 5 && <button type="button" onClick={confirmImport} disabled={busy} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Confirm import</button>}
+              {step === 2 && <button type="button" onClick={() => setStep(3)} className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm">Continue</button>}
+              {step === 3 && <button type="button" onClick={checkDuplicates} disabled={busy} className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm disabled:opacity-60">Check duplicates</button>}
+              {step === 4 && <button type="button" onClick={() => setStep(5)} className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm">Continue</button>}
+              {step === 5 && <button type="button" onClick={confirmImport} disabled={busy} className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm disabled:opacity-60">Confirm import</button>}
             </div>
           </div>
         </div>
       )}
 
       {step === 6 && result && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <div className="premium-card p-8 text-center">
           <CheckCircle2 className="mx-auto h-12 w-12 text-green-600" />
           <h2 className="mt-4 text-xl font-semibold">Import complete</h2>
           <div className="mx-auto mt-6 grid max-w-3xl gap-3 sm:grid-cols-3">
@@ -184,8 +183,8 @@ export function ImportWizard() {
           </div>
           <p className="mt-4 text-sm text-slate-500">{new Date(result.importedAt).toLocaleString()}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <a href={`/api/import/${preview?.previewToken}/report`} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Download error report</a>
-            <a href="/import/review" className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-sm font-semibold text-white">Review possible duplicates</a>
+            {result.invalid > 0 && <a href={`/api/import/${result.batchId}/report`} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Download error report</a>}
+            {result.possibleDuplicates > 0 && <a href="/import/review" className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm">Review possible duplicates</a>}
           </div>
         </div>
       )}

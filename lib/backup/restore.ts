@@ -5,6 +5,7 @@ import type { BackupRecord } from "@/generated/prisma/client";
 import { logAudit } from "../audit";
 import { prisma } from "../db";
 import { getDatabaseUrl } from "../env";
+import { restorePublicMessage, restoreReasonCode, safeLogError } from "../safe-error";
 import { APPLICATION_TABLES, type BackupManifest } from "./dump";
 import { backupsRoot, createBackup, readBackupRecord } from "./storage";
 
@@ -77,11 +78,11 @@ export async function restoreBackup(id: string, actorId: string): Promise<void> 
       await logAudit({ userId: actorId, action: "RESTORE_STARTED", entityType: "BackupRecord", entityId: id, details: { fileName: record.fileName }, createdAt: restoreStartedAt });
       await logAudit({ userId: actorId, action: "RESTORE_SAFETY_BACKUP_CREATED", entityType: "BackupRecord", entityId: safetyRecord.id, details: { restoringBackupId: id, fileName: safetyRecord.fileName }, createdAt: safetyRecord.createdAt });
       await logAudit({ userId: actorId, action: "BACKUP_CREATED", entityType: "BackupRecord", entityId: safetyRecord.id, details: { fileName: safetyRecord.fileName, sizeBytes: safetyRecord.sizeBytes, type: safetyRecord.type, checksumSha256: safetyRecord.checksumSha256 }, createdAt: safetyRecord.createdAt });
-      await logAudit({ userId: actorId, action: "RESTORE_FAILED", entityType: "BackupRecord", entityId: id, details: { error: restoreError instanceof Error ? restoreError.message.slice(0, 500) : "Restore failed", safetyBackupId: safetyRecord.id, rolledBack: true } });
+      console.error("RESTORE_FAILED", safeLogError(restoreError)); await logAudit({ userId: actorId, action: "RESTORE_FAILED", entityType: "BackupRecord", entityId: id, details: { error: "Restore failed; check server logs + SAFETY backup.", reasonCode: restoreReasonCode(restoreError), ...safeLogError(restoreError), safetyBackupId: safetyRecord.id, rolledBack: true } });
       rejectionLogged = true; throw restoreError;
     }
   } catch (error) {
-    if (!rejectionLogged) { try { await logAudit({ userId: actorId, action: "RESTORE_REJECTED", entityType: "BackupRecord", entityId: id, details: { error: error instanceof Error ? error.message.slice(0, 500) : "Restore rejected" } }); } catch { /* logging must not hide original error */ } }
+    if (!rejectionLogged) { try { await logAudit({ userId: actorId, action: "RESTORE_REJECTED", entityType: "BackupRecord", entityId: id, details: { error: restorePublicMessage(error), reasonCode: restoreReasonCode(error), ...safeLogError(error) } }); } catch { /* logging must not hide original error */ } }
     throw error;
   }
 }

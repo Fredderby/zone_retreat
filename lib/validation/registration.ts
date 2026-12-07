@@ -4,7 +4,7 @@ import { FIELD_KEYS, type FieldKey } from "../normalize";
 export const registrationFieldSchemas: Record<FieldKey, z.ZodTypeAny> = {
   timestamp: z.string(),
   email: z.string().email().or(z.string().max(0)),
-  fullName: z.string().trim().min(1).max(255),
+  fullName: z.string().refine((value) => value.trim().length > 0, "Full name is required.").max(255),
   gender: z.string(),
   ageGroup: z.string(),
   contactNumber: z.string(),
@@ -32,7 +32,7 @@ export const registrationFieldSchemas: Record<FieldKey, z.ZodTypeAny> = {
 export const registrationEditSchema = z.object({
   timestamp: z.string().optional(),
   email: z.union([z.string().email(), z.string().max(0)]).optional(),
-  fullName: z.string().trim().min(1).max(255).optional(),
+  fullName: z.string().refine((value) => value.trim().length > 0, "Full name is required.").max(255).optional(),
   gender: z.string().optional(),
   ageGroup: z.string().optional(),
   contactNumber: z.string().optional(),
@@ -78,30 +78,30 @@ export type ListParams = z.infer<typeof listParamsSchema>;
 
 export function registrationToRaw(reg: Record<string, unknown>): Record<FieldKey, string> {
   const raw = Object.fromEntries(FIELD_KEYS.map((k) => [k, ""])) as Record<FieldKey, string>;
-  raw.timestamp = String(reg.submittedAtRaw ?? reg.submittedAt ?? "");
+  raw.timestamp = String(reg.submittedAtRaw ?? "");
   raw.email = String(reg.email ?? "");
-  raw.fullName = String(reg.fullNameRaw ?? reg.normalizedName ?? "");
-  raw.gender = String(reg.genderRaw ?? reg.gender ?? "");
-  raw.ageGroup = String(reg.ageGroupRaw ?? reg.ageGroup ?? "");
-  raw.contactNumber = String(reg.contactRaw ?? reg.normalizedPhone ?? "");
-  raw.whatsappNumber = String(reg.whatsappRaw ?? reg.normalizedWhatsapp ?? "");
+  raw.fullName = String(reg.fullNameRaw ?? "");
+  raw.gender = String(reg.genderRaw ?? "");
+  raw.ageGroup = String(reg.ageGroupRaw ?? "");
+  raw.contactNumber = String(reg.contactRaw ?? "");
+  raw.whatsappNumber = String(reg.whatsappRaw ?? "");
   raw.residentialArea = String(reg.residentialArea ?? "");
-  raw.localAssembly = String(reg.localAssemblyRaw ?? reg.normalizedLocalAssembly ?? "");
-  raw.district = String(reg.districtRaw ?? reg.normalizedDistrict ?? "");
-  raw.regionGroup = String(reg.regionGroupRaw ?? reg.normalizedRegionGroup ?? "");
+  raw.localAssembly = String(reg.localAssemblyRaw ?? "");
+  raw.district = String(reg.districtRaw ?? "");
+  raw.regionGroup = String(reg.regionGroupRaw ?? "");
   raw.departmentUnit = String(reg.departmentUnit ?? "");
-  raw.churchStatus = String(reg.churchStatusRaw ?? reg.churchStatus ?? "");
-  raw.intention = String(reg.intentionRaw ?? reg.intention ?? "");
-  raw.attendanceMode = String(reg.attendanceModeRaw ?? reg.attendanceMode ?? "");
+  raw.churchStatus = String(reg.churchStatusRaw ?? "");
+  raw.intention = String(reg.intentionRaw ?? "");
+  raw.attendanceMode = String(reg.attendanceModeRaw ?? "");
   raw.partialAttendanceDays = String(reg.partialAttendanceDays ?? "");
-  raw.hasDependants = String(reg.hasDependantsRaw ?? reg.hasDependants ?? "");
+  raw.hasDependants = String(reg.hasDependantsRaw ?? "");
   raw.dependantsCount = reg.dependantsCount == null ? "" : String(reg.dependantsCount);
-  raw.allergies = String(reg.allergiesRaw ?? reg.allergiesStatus ?? "");
+  raw.allergies = String(reg.allergiesRaw ?? "");
   raw.allergensSpecified = String(reg.allergensSpecified ?? "");
-  raw.avoidances = String(reg.avoidancesRaw ?? reg.avoidanceStatus ?? "");
-  raw.accommodation = String(reg.accommodationRaw ?? reg.accommodationStatus ?? "");
+  raw.avoidances = String(reg.avoidancesRaw ?? "");
+  raw.accommodation = String(reg.accommodationRaw ?? "");
   raw.accommodationDetails = String(reg.accommodationDetails ?? "");
-  raw.assistance = String(reg.assistanceRaw ?? reg.assistanceStatus ?? "");
+  raw.assistance = String(reg.assistanceRaw ?? "");
   raw.assistanceDetails = String(reg.assistanceDetails ?? "");
   return raw;
 }

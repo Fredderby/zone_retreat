@@ -4,6 +4,7 @@ import { basename, join, resolve, sep } from "node:path";
 import type { BackupRecord, BackupType } from "@/generated/prisma/client";
 import { logAudit } from "../audit";
 import { prisma } from "../db";
+import { safeLogError } from "../safe-error";
 import { buildDump, type BackupManifest } from "./dump";
 
 export const backupsRoot = resolve(process.cwd(), "storage", "backups");
@@ -27,9 +28,9 @@ export async function createBackup(type: BackupType, actorId: string): Promise<B
     await logAudit({ userId: actorId, action: "BACKUP_CREATED", entityType: "BackupRecord", entityId: record.id, details: { fileName, sizeBytes, type, checksumSha256 } });
     return record;
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Backup failed"; let failed: BackupRecord | null = null;
-    try { failed = await prisma.backupRecord.create({ data: { fileName, path: target, sizeBytes, status: "FAILED", type, checksumSha256, createdById: actorId, createdAt, notes: message.slice(0, 2000) } }); } catch { /* DB itself may be unavailable */ }
-    try { await logAudit({ userId: actorId, action: "BACKUP_FAILED", entityType: "BackupRecord", entityId: failed?.id ?? null, details: { fileName, error: message.slice(0, 300) } }); } catch { /* preserve original error */ }
+    const diagnostic = safeLogError(error); let failed: BackupRecord | null = null; console.error("BACKUP_FAILED", diagnostic);
+    try { failed = await prisma.backupRecord.create({ data: { fileName, path: target, sizeBytes, status: "FAILED", type, checksumSha256, createdById: actorId, createdAt, notes: "Backup failed; check server logs." } }); } catch { /* DB itself may be unavailable */ }
+    try { await logAudit({ userId: actorId, action: "BACKUP_FAILED", entityType: "BackupRecord", entityId: failed?.id ?? null, details: { fileName, error: "Backup failed; check server logs.", ...diagnostic } }); } catch { /* preserve original error */ }
     throw error;
   }
 }

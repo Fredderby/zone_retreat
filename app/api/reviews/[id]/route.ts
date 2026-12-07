@@ -6,9 +6,9 @@ import { ReviewConflictError, resolveReview } from "@/lib/import/review";
 const schema = z.object({
   decision: z.enum(["KEEP_AS_IS", "NEW_NUMBER"]),
   edits: z.object({
-    fullNameRaw: z.string().trim().min(1).optional(),
-    contactRaw: z.string().trim().min(1).optional(),
-    whatsappRaw: z.string().trim().optional(),
+    fullNameRaw: z.string().refine((value) => value.trim().length > 0, "Full name cannot be empty.").optional(),
+    contactRaw: z.string().refine((value) => value.trim().length > 0, "Enter a new contact number.").optional(),
+    whatsappRaw: z.string().optional(),
   }).optional(),
 });
 

@@ -17,9 +17,12 @@ function normalizedCategory(value: string | undefined): string | null { return v
 function clean(value: string | null | undefined): string { return value?.trim() || "Not specified"; }
 function title(value: string): string { return value.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()); }
 function tally(values: (string | null | undefined)[], label: (v: string) => string = title): Distribution[] {
-  const counts = new Map<string, number>();
-  for (const value of values) { const key = clean(value); counts.set(key, (counts.get(key) ?? 0) + 1); }
-  return [...counts.entries()].map(([name, value]) => ({ name: name === "Not specified" ? name : label(name), value })).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+  const counts = new Map<string, Distribution>();
+  for (const value of values) {
+    const raw = clean(value); const name = raw === "Not specified" ? raw : label(raw); const key = name.toLocaleLowerCase("en-US");
+    const existing = counts.get(key); if (existing) existing.value += 1; else counts.set(key, { name, value: 1 });
+  }
+  return [...counts.values()].sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
 }
 
 function section(key: string, title: string, description: string, rows: Distribution[], metrics?: Record<string, number>): AnalyticsSection { return { key, title, description, rows, metrics }; }

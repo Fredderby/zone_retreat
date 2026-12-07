@@ -14,7 +14,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/users/[id]
   try {
     const actor = await requirePermission("users:write");
     const { id } = await ctx.params;
-    const parsed = updateSchema.safeParse(await request.json());
+    const parsed = updateSchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) return NextResponse.json({ error: "Invalid update" }, { status: 400 });
 
     const before = await prisma.user.findUnique({ where: { id } });

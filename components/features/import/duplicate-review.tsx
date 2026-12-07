@@ -8,6 +8,7 @@ import { invalidateFor } from "@/lib/query/keys";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { PageHeader } from "@/components/layout/page-header";
 import { FIELD_KEYS } from "@/lib/normalize";
 
 type ReviewType = "SAME_CONTACT_DIFF_NAME" | "SAME_NAME_DIFF_CONTACT" | "MISSING_CONTACT";
@@ -55,21 +56,18 @@ export function DuplicateReview() {
   useEffect(() => { void load(); }, [load]);
 
   return (
-    <div className="mx-auto max-w-7xl px-1 py-2">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-2xl font-semibold tracking-tight">Possible duplicates</h1><p className="mt-1 text-sm text-slate-500">Held registrations are not inserted until an administrator decides.</p></div>
-        <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">{total} matching reviews</span>
-      </div>
+    <div className="mx-auto max-w-7xl space-y-5 px-1 py-2">
+      <PageHeader eyebrow="Duplicate control" title="Possible duplicates" description="Held registrations are preserved but not inserted until an authorised administrator decides." meta={<><span>{total.toLocaleString()} matching reviews</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>No silent overwrite</span></>} />
 
-      <div className="mb-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-[1fr_1fr_auto]">
-        <label className="text-sm"><span className="mb-1.5 flex items-center gap-1.5 font-medium text-slate-700"><Filter className="h-3.5 w-3.5" />Type</span><select className="h-10 w-full rounded-lg border border-slate-300 px-2" value={type} onChange={(e) => { setPage(1); setType(e.target.value); }}><option value="">All types</option><option value="SAME_CONTACT_DIFF_NAME">Same contact, different name</option><option value="SAME_NAME_DIFF_CONTACT">Same name, different contact</option><option value="MISSING_CONTACT">Missing contact</option></select></label>
-        <label className="text-sm"><span className="mb-1.5 block font-medium text-slate-700">Status</span><select className="h-10 w-full rounded-lg border border-slate-300 px-2" value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }}><option value="PENDING">Pending</option><option value="KEPT_AS_IS">Kept as is</option><option value="CORRECTED">Corrected</option><option value="DISMISSED">Dismissed</option><option value="ALL">All</option></select></label>
+      <div className="premium-card grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto]">
+        <label className="text-sm"><span className="mb-1.5 flex items-center gap-1.5 font-medium text-slate-700"><Filter className="h-3.5 w-3.5" />Type</span><select className="premium-input h-10 w-full px-2" value={type} onChange={(e) => { setPage(1); setType(e.target.value); }}><option value="">All types</option><option value="SAME_CONTACT_DIFF_NAME">Same contact, different name</option><option value="SAME_NAME_DIFF_CONTACT">Same name, different contact</option><option value="MISSING_CONTACT">Missing contact</option></select></label>
+        <label className="text-sm"><span className="mb-1.5 block font-medium text-slate-700">Status</span><select className="premium-input h-10 w-full px-2" value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }}><option value="PENDING">Pending</option><option value="KEPT_AS_IS">Kept as is</option><option value="CORRECTED">Corrected</option><option value="DISMISSED">Dismissed</option><option value="ALL">All</option></select></label>
         <div className="flex items-end"><button type="button" onClick={() => void load()} className="flex h-10 items-center gap-2 rounded-lg border px-3 text-sm"><Search className="h-4 w-4" />Refresh</button></div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[950px] text-sm">
-          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="p-3 text-left">Row</th><th className="p-3 text-left">Candidate</th><th className="p-3 text-left">Type</th><th className="p-3 text-left">Contact</th><th className="p-3 text-left">Existing match</th><th className="p-3 text-left">Status</th><th className="p-3 text-right">Decision</th></tr></thead>
+      <div className="executive-table-wrap">
+        <table className="executive-table min-w-[950px]">
+          <thead><tr><th className="p-3 text-left">Row</th><th className="p-3 text-left">Candidate</th><th className="p-3 text-left">Type</th><th className="p-3 text-left">Contact</th><th className="p-3 text-left">Existing match</th><th className="p-3 text-left">Status</th><th className="p-3 text-right">Decision</th></tr></thead>
           <tbody className="divide-y divide-slate-100">
             {!rows.length && <tr><td colSpan={7} className="p-8 text-center text-slate-500">{busy ? "Loading…" : "No possible duplicates in this view."}</td></tr>}
             {rows.map((row) => {

@@ -64,13 +64,15 @@ export function parseWorkbook(file: Buffer, filename: string): ParsedWorkbook {
   if (file.length === 0) throw new InvalidWorkbookError("EMPTY", "The uploaded file is empty");
   if (file.length > MAX_FILE_BYTES) throw new InvalidWorkbookError("TOO_LARGE", "Maximum upload size is 10 MB");
 
-  checkFormat(file, filename);
+  const format = checkFormat(file, filename);
 
   let workbook: XLSX.WorkBook;
   try {
-    workbook = XLSX.read(file, { type: "buffer", raw: false, cellDates: false });
-  } catch (error) {
-    throw new InvalidWorkbookError("PARSE_ERROR", error instanceof Error ? error.message : "Could not read workbook");
+    workbook = format === "csv"
+      ? XLSX.read(file.toString("utf8"), { type: "string", raw: false, cellDates: false })
+      : XLSX.read(file, { type: "buffer", raw: false, cellDates: false });
+  } catch {
+    throw new InvalidWorkbookError("PARSE_ERROR", "Could not read this file. Check that it is a valid, uncorrupted workbook.");
   }
 
   const sheetName = workbook.SheetNames.includes("Retreat Registrations") ? "Retreat Registrations" : workbook.SheetNames[0];

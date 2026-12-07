@@ -13,7 +13,12 @@ describe("isSameOriginRequest", () => {
   });
 
   it("accepts a trusted forwarded host + protocol", () => {
-    expect(isSameOriginRequest(request("http://internal:3000/api/registrations", { origin: "https://retreat.example.org", host: "internal", "x-forwarded-host": "retreat.example.org", "x-forwarded-proto": "https" }), "")).toBe(true);
+    expect(isSameOriginRequest(request("http://internal:3000/api/registrations", { origin: "https://retreat.example.org", host: "internal", "x-forwarded-host": "retreat.example.org", "x-forwarded-proto": "https" }), "", true)).toBe(true);
+  });
+
+  it("ignores forwarded headers unless proxy trust is enabled", () => {
+    const req = request("http://internal:3000/api/registrations", { origin: "https://evil.example", host: "internal", "x-forwarded-host": "evil.example", "x-forwarded-proto": "https" });
+    expect(isSameOriginRequest(req, "", false)).toBe(false); expect(isSameOriginRequest(req, "", true)).toBe(true);
   });
 
   it("accepts an explicitly trusted public origin", () => {
@@ -24,9 +29,8 @@ describe("isSameOriginRequest", () => {
     expect(isSameOriginRequest(request("http://localhost:3000/api/registrations", { origin: "https://evil.example", host: "localhost:3000" }), "http://localhost:3000")).toBe(false);
   });
 
-  it("rejects malformed origins", () => {
-    expect(isSameOriginRequest(request("http://localhost:3000/api/registrations", { origin: "not-a-url", host: "localhost:3000" }), "")).toBe(false);
-    expect(isSameOriginRequest(request("http://localhost:3000/api/registrations", { origin: "null", host: "localhost:3000" }), "")).toBe(false);
+  it("rejects malformed + serialized-origin violations on present Origin headers", () => {
+    for (const origin of ["", " ", "not-a-url", "null", "NULL", "javascript:alert(1)", "ftp://localhost:3000", "http://localhost:3000/", "http://localhost:3000/foo", "http://localhost:3000?x=1", "http://localhost:3000#x", "http://user@localhost:3000", "http://user:pass@localhost:3000", "http://localhost:3000,http://evil.example", "http://localhost:3000 http://evil.example", "HTTP://LOCALHOST:3000", "http://LOCALHOST:3000", "http://localhost:3000."]) expect(isSameOriginRequest(request("http://localhost:3000/api/registrations", { origin, host: "localhost:3000" }), ""), origin).toBe(false);
   });
 
   it("rejects matching hosts with a different protocol", () => {

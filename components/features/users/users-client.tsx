@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { invalidateFor } from "@/lib/query/keys";
+import { PageHeader } from "@/components/layout/page-header";
+import { formatUtcDateTime } from "@/lib/format";
 import { KeyRound, LoaderCircle, UserPlus, UserRoundX } from "lucide-react";
 
 type UserRow = {
@@ -75,46 +77,41 @@ export function UsersClient({ users: initial }: { users: UserRow[] }) {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">User Management</h1>
-          <p className="mt-1 text-sm text-slate-500">Create accounts and assign portal permissions.</p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-5 px-1 py-2">
+      <PageHeader eyebrow="Access control" title="User Management" description="Create accounts, assign server-enforced permissions and issue single-use reset links." meta={<><span>{users.length.toLocaleString()} accounts</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Role-based access</span></>} />
 
-      {message && <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">{message}</div>}
+      {message && <div className="rounded-xl border border-[#e5d1b1] bg-[#fbf3e5] p-3 text-sm text-[#745329]">{message}</div>}
 
-      <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="premium-card p-5">
         <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-800">
           <UserPlus className="h-4 w-4" /> Create user
         </h2>
         <form onSubmit={createUser} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <input required placeholder="Full name" value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" />
-          <input required type="email" placeholder="Email" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" />
-          <input required type="password" minLength={12} placeholder="Password (12+ chars)" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" />
-          <select value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })} className="h-10 rounded-lg border border-slate-300 px-3 text-sm">
+          <input required placeholder="Full name" value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} className="premium-input h-10 px-3 text-sm" />
+          <input required type="email" placeholder="Email" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} className="premium-input h-10 px-3 text-sm" />
+          <input required type="password" minLength={12} placeholder="Password (12+ chars)" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} className="premium-input h-10 px-3 text-sm" />
+          <select value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })} className="premium-input h-10 px-3 text-sm">
             {roles.map((role) => <option key={role}>{role}</option>)}
           </select>
-          <button type="submit" disabled={busy} className="h-10 rounded-lg bg-[#0b1f3a] text-sm font-semibold text-white disabled:opacity-60">
+          <button type="submit" disabled={busy} className="h-10 rounded-lg bg-[var(--primary)] text-sm font-semibold text-[var(--primary-foreground)] shadow-sm disabled:opacity-60">
             {busy ? <LoaderCircle className="mx-auto h-4 w-4 animate-spin" /> : "Create account"}
           </button>
         </form>
       </div>
 
       {tokenFor && token && (
-        <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-5">
+        <div className="rounded-xl border border-amber-300/80 bg-amber-50/80 p-5">
           <p className="text-sm font-semibold text-amber-900">One-time reset link for this user</p>
           <p className="mt-1 text-xs text-amber-800">Copy it now. It disappears when you close this panel and expires in 30 minutes.</p>
-          <code className="mt-3 block break-all rounded-lg bg-white p-3 text-xs text-slate-800">
+          <code className="mt-3 block break-all rounded-lg border border-amber-200 bg-white/80 p-3 text-xs text-slate-800">
             {window.location.origin}/reset-password?token={token}
           </code>
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[760px] text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+      <div className="executive-table-wrap">
+        <table className="executive-table min-w-[760px]">
+          <thead>
             <tr><th className="p-3">Name</th><th className="p-3">Email</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3">Last login</th><th className="p-3 text-right">Actions</th></tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -137,7 +134,7 @@ export function UsersClient({ users: initial }: { users: UserRow[] }) {
                     {user.active ? "Active" : "Inactive"}
                   </span>
                 </td>
-                <td className="p-3 text-slate-500">{user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : "—"}</td>
+                <td className="p-3 whitespace-nowrap text-slate-500">{formatUtcDateTime(user.lastLoginAt)}</td>
                 <td className="p-3">
                   <div className="flex justify-end gap-2">
                     <button type="button" onClick={() => issueToken(user.id)} disabled={busy} title="Issue reset token" className="rounded-lg border border-slate-200 p-2 text-blue-700 hover:bg-blue-50">

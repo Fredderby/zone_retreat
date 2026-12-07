@@ -63,7 +63,7 @@ export function LoginForm() {
   return (
     <form data-hydrated={hydrated ? "true" : "false"} className="mt-8 space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
       {error && (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50/75 px-4 py-3 text-[12px] leading-relaxed text-red-800">
           {error}
         </div>
       )}
@@ -79,7 +79,7 @@ export function LoginForm() {
             type="email"
             autoComplete="username"
             placeholder="you@example.com"
-            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-sm text-black outline-none transition focus:border-black/30 focus:ring-4 focus:ring-[#b88a44]/12"
+            className="premium-input h-11 w-full pl-10 pr-3 text-sm"
             {...register("email")}
           />
         </div>
@@ -97,7 +97,7 @@ export function LoginForm() {
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             placeholder="••••••••"
-            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-11 text-sm text-black outline-none transition focus:border-black/30 focus:ring-4 focus:ring-[#b88a44]/12"
+            className="premium-input h-11 w-full pl-10 pr-11 text-sm"
             {...register("password")}
           />
           <button
@@ -114,10 +114,10 @@ export function LoginForm() {
 
       <div className="flex items-center justify-between gap-3">
         <label className="flex min-h-11 items-center gap-2 text-sm text-slate-600">
-          <input type="checkbox" className="h-5 w-5 rounded border-slate-300 accent-[#8a6a35]" {...register("rememberMe")} />
+          <input type="checkbox" className="h-5 w-5 rounded border-slate-300 accent-[#2563eb]" {...register("rememberMe")} />
           Remember me
         </label>
-        <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-sm font-medium text-[#8a6a35] hover:underline">
+        <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-sm font-medium text-[#1d4ed8] hover:underline">
           Forgot password?
         </Link>
       </div>
@@ -125,7 +125,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={isSubmitting}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-black text-sm font-semibold text-white transition hover:bg-[#1c1c1c] disabled:opacity-60"
+        className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--primary)] text-sm font-semibold text-[var(--primary-foreground)] shadow-[0_14px_28px_-18px_rgba(18,34,49,0.75)] transition hover:brightness-110 disabled:opacity-60"
       >
         {isSubmitting && <LoaderCircle className="h-4 w-4 animate-spin" />}
         {isSubmitting ? "Signing in…" : "Sign in"}

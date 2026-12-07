@@ -9,9 +9,9 @@ export type ReviewEdits = { fullNameRaw?: string; contactRaw?: string; whatsappR
 export class ReviewConflictError extends Error { constructor(message = "This review has already been resolved.") { super(message); this.name = "ReviewConflictError"; } }
 
 const editsSchema = z.object({
-  fullNameRaw: z.string().trim().min(1).optional(),
-  contactRaw: z.string().trim().min(1).optional(),
-  whatsappRaw: z.string().trim().optional(),
+  fullNameRaw: z.string().refine((value) => value.trim().length > 0, "Full name cannot be empty.").optional(),
+  contactRaw: z.string().refine((value) => value.trim().length > 0, "Enter a new contact number.").optional(),
+  whatsappRaw: z.string().optional(),
 });
 
 export async function resolveReview(
@@ -34,9 +34,9 @@ export async function resolveReview(
       const candidate = JSON.parse(review.candidateJson) as { values?: Record<FieldKey, string> };
       const rawBase = Object.fromEntries(FIELD_KEYS.map((k) => [k, ""])) as Record<FieldKey, string>;
       const raw = { ...rawBase, ...(candidate.values ?? {}) };
-      raw.fullName = cleanEdits.fullNameRaw?.trim() ?? raw.fullName;
-      if (decision === "NEW_NUMBER") raw.contactNumber = cleanEdits.contactRaw?.trim() ?? raw.contactNumber;
-      if (cleanEdits.whatsappRaw !== undefined) raw.whatsappNumber = cleanEdits.whatsappRaw.trim();
+      raw.fullName = cleanEdits.fullNameRaw ?? raw.fullName;
+      if (decision === "NEW_NUMBER") raw.contactNumber = cleanEdits.contactRaw ?? raw.contactNumber;
+      if (cleanEdits.whatsappRaw !== undefined) raw.whatsappNumber = cleanEdits.whatsappRaw;
       if (decision === "NEW_NUMBER" && !raw.fullName.trim()) throw new Error("Full name cannot be empty.");
 
       const registration = buildRegistration(raw, review.sourceRowIndex, review.batchId, actorId);

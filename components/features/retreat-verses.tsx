@@ -45,16 +45,16 @@ export function RetreatVerses() {
 
   const verse = verses[index];
   return (
-    <figure key={verse.reference} className="verse-enter max-w-xl border-l border-[#b88a44]/40 pl-5">
-      <blockquote className={`${verseFont.className} text-lg font-normal italic leading-relaxed tracking-[-0.01em] text-[#241d15] sm:text-2xl`}>
-        <span className="mr-2 text-[#b88a44]">“</span>
+    <figure key={verse.reference} className="verse-enter max-w-xl border-l border-[#60a5fa]/50 pl-5">
+      <blockquote className={`${verseFont.className} text-lg font-normal italic leading-relaxed tracking-[-0.01em] text-[#0f1f33] sm:text-2xl`}>
+        <span className="mr-2 text-[#2563eb]">“</span>
         {verse.text}
-        <span className="ml-1 text-[#b88a44]">”</span>
+        <span className="ml-1 text-[#2563eb]">”</span>
       </blockquote>
-      <figcaption className="mt-4 flex items-center justify-between gap-4 text-sm font-semibold uppercase tracking-[0.18em] text-[#8a6a35]">
+      <figcaption className="mt-4 flex items-center justify-between gap-4 text-sm font-semibold uppercase tracking-[0.18em] text-[#1d4ed8]">
         <span>{verse.reference}</span>
         <span className="hidden items-center gap-1.5 sm:flex" aria-hidden="true">
-          {verses.map((_, i) => <span key={i} className={`h-1.5 rounded-full transition-all duration-500 ${i === index ? "w-6 bg-[#b88a44]" : "w-1.5 bg-[#b88a44]/25"}`} />)}
+          {verses.map((_, i) => <span key={i} className={`h-1.5 rounded-full transition-all duration-500 ${i === index ? "w-6 bg-[#2563eb]" : "w-1.5 bg-[#93c5fd]/50"}`} />)}
         </span>
       </figcaption>
     </figure>

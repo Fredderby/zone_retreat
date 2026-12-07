@@ -1,10 +1,11 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
 import * as XLSX from "xlsx";
 import type { Prisma } from "@/generated/prisma/client";
 import { logAudit } from "../audit";
 import { prisma } from "../db";
+import { safeLogError } from "../safe-error";
 import { classifyTristate, FIELD_KEYS, normalizeAgeGroup, normalizeName, normalizePhone, parseTimestamp, type FieldKey } from "../normalize";
 import { addInserted, classifyRow, emptyDuplicateIndex, phoneHash, toNormalizedRow } from "./detect";
 import { InvalidWorkbookError, parseWorkbook, type RawRow } from "./parse";
@@ -36,10 +37,7 @@ type Batch = NonNullable<Awaited<ReturnType<typeof prisma.importBatch.findUnique
 
 const reportsDir = join(process.cwd(), "storage", "reports");
 
-function clean(value: string | undefined): string | null {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : null;
-}
+function rawOriginal(value: string | undefined): string { return value ?? ""; }
 
 function normalizedCategory(value: string | undefined): string | null {
   if (!value?.trim()) return null;
@@ -72,6 +70,17 @@ function normalizeChurchStatus(value: string | undefined): Prisma.RegistrationCr
   if (v.includes("pastor") || v.includes("minister")) return "PASTOR_MINISTER";
   if (v.includes("church worker") || v.includes("worker")) return "CHURCH_WORKER";
   return "OTHER";
+}
+
+// Newer forms collect "Select your category" (Adult/Youth/Children) separately from
+// "Enter your role in the Church" (Pastor/Member/Usher). When the category column
+// maps to churchStatus, fall back to the role column for the meaningful role status.
+function resolveChurchStatus(raw: Record<FieldKey, string>): Prisma.RegistrationCreateManyInput["churchStatus"] {
+  const fromStatus = normalizeChurchStatus(raw.churchStatus);
+  if (fromStatus === "PASTOR_MINISTER" || fromStatus === "CHURCH_WORKER") return fromStatus;
+  const fromRole = normalizeChurchStatus(raw.departmentUnit);
+  if (fromRole === "PASTOR_MINISTER" || fromRole === "CHURCH_WORKER") return fromRole;
+  return fromStatus;
 }
 
 function dietaryStatus(flagValue: string | undefined, detailsValue: string | undefined): Prisma.RegistrationCreateManyInput["allergiesStatus"] {
@@ -107,7 +116,7 @@ export function buildRegistration(
   batchId: string,
   actorId: string,
 ): Prisma.RegistrationCreateManyInput {
-  const fullNameRaw = raw.fullName.trim();
+  const fullNameRaw = raw.fullName ?? "";
   const contactRaw = raw.contactNumber ?? "";
   const whatsappRaw = raw.whatsappNumber ?? "";
   const normalizedPhone = normalizePhone(contactRaw);
@@ -128,50 +137,50 @@ export function buildRegistration(
   return {
     id: randomUUID(),
     registrationCode: `DR26-${randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase()}`,
-    submittedAtRaw: clean(raw.timestamp),
+    submittedAtRaw: rawOriginal(raw.timestamp),
     submittedAt: raw.timestamp ? (parseTimestamp(raw.timestamp) ?? null) : null,
-    email: clean(raw.email),
+    email: rawOriginal(raw.email),
     fullNameRaw,
     normalizedName,
-    genderRaw: clean(raw.gender),
+    genderRaw: rawOriginal(raw.gender),
     gender: normalizeGender(raw.gender),
-    ageGroupRaw: clean(raw.ageGroup),
+    ageGroupRaw: rawOriginal(raw.ageGroup),
     ageGroup: raw.ageGroup ? normalizeAgeGroup(raw.ageGroup) : null,
-    contactRaw: clean(contactRaw),
+    contactRaw: rawOriginal(contactRaw),
     normalizedPhone,
     phoneHash: normalizedPhone ? phoneHash(normalizedPhone) : null,
-    whatsappRaw: clean(whatsappRaw),
+    whatsappRaw: rawOriginal(whatsappRaw),
     normalizedWhatsapp: normalizePhone(whatsappRaw),
-    residentialArea: clean(raw.residentialArea),
-    localAssemblyRaw: clean(raw.localAssembly),
+    residentialArea: rawOriginal(raw.residentialArea),
+    localAssemblyRaw: rawOriginal(raw.localAssembly),
     normalizedLocalAssembly: normalizedCategory(raw.localAssembly),
-    districtRaw: clean(raw.district),
+    districtRaw: rawOriginal(raw.district),
     normalizedDistrict: normalizedCategory(raw.district),
-    regionGroupRaw: clean(raw.regionGroup),
+    regionGroupRaw: rawOriginal(raw.regionGroup),
     normalizedRegionGroup: normalizedCategory(raw.regionGroup),
-    departmentUnit: clean(raw.departmentUnit),
-    churchStatusRaw: clean(raw.churchStatus),
-    churchStatus: normalizeChurchStatus(raw.churchStatus),
-    intentionRaw: clean(raw.intention),
+    departmentUnit: rawOriginal(raw.departmentUnit),
+    churchStatusRaw: rawOriginal(raw.churchStatus),
+    churchStatus: resolveChurchStatus(raw),
+    intentionRaw: rawOriginal(raw.intention),
     intention: classifyYesNo(raw.intention) === "YES" || (raw.intention ?? "").trim().toLowerCase().startsWith("partial") ? "YES" : classifyYesNo(raw.intention) === "NO" ? "NO" : "UNKNOWN",
-    attendanceModeRaw: clean(raw.attendanceMode),
+    attendanceModeRaw: rawOriginal(raw.attendanceMode),
     attendanceMode,
-    partialAttendanceDays: clean(partialDays),
-    hasDependantsRaw: clean(raw.hasDependants),
+    partialAttendanceDays: rawOriginal(partialDays),
+    hasDependantsRaw: rawOriginal(raw.hasDependants),
     hasDependants,
     dependantsCount: hasDependants === "NO" ? 0 : countValue(raw.dependantsCount),
-    allergiesRaw: clean(raw.allergies),
+    allergiesRaw: rawOriginal(raw.allergies),
     allergiesStatus: dietaryStatus(raw.allergies, raw.allergensSpecified),
-    allergensSpecified: clean(raw.allergensSpecified),
-    avoidancesRaw: clean(raw.avoidances),
+    allergensSpecified: rawOriginal(raw.allergensSpecified),
+    avoidancesRaw: rawOriginal(raw.avoidances),
     avoidanceStatus: dietaryStatus(raw.avoidances, raw.avoidances), // `N/A` remains UNKNOWN unless `No` is explicit
-    avoidancesSpecified: clean(raw.avoidances),
-    accommodationRaw: clean(raw.accommodation),
+    avoidancesSpecified: rawOriginal(raw.avoidances),
+    accommodationRaw: rawOriginal(raw.accommodation),
     accommodationStatus: dietaryStatus(raw.accommodation, raw.accommodationDetails),
-    accommodationDetails: clean(raw.accommodationDetails),
-    assistanceRaw: clean(raw.assistance),
+    accommodationDetails: rawOriginal(raw.accommodationDetails),
+    assistanceRaw: rawOriginal(raw.assistance),
     assistanceStatus: dietaryStatus(raw.assistance, raw.assistanceDetails),
-    assistanceDetails: clean(raw.assistanceDetails),
+    assistanceDetails: rawOriginal(raw.assistanceDetails),
     verificationStatus: "UNVERIFIED",
     source: "IMPORT",
     importBatchId: batchId,
@@ -242,6 +251,40 @@ async function writeErrorReport(
   return reportPath;
 }
 
+async function reportFileExists(targetPath: string): Promise<boolean> {
+  const root = resolve(reportsDir); const target = resolve(targetPath);
+  if (!target.startsWith(root + sep)) return false;
+  try { await access(target); return true; } catch { return false; }
+}
+
+async function recoverCompletedImportReport(batch: Batch, tx: Prisma.TransactionClient): Promise<string | null> {
+  const batchId = batch.id;
+  const storedRows = await tx.importedRow.findMany({ where: { batchId } });
+  const storedReviews = await tx.duplicateReview.findMany({ where: { batchId } });
+  const reviewTypes = new Map(storedReviews.map((review) => [review.sourceRowIndex, review.type]));
+  const completedReportRows: ReportRow[] = [];
+  for (const row of storedRows) {
+    if (row.outcome === "INVALID") completedReportRows.push({ index: row.sourceRowIndex, kind: "INVALID", errors: invalidMessages(row.errorsJson) });
+    if (row.outcome === "EXACT_DUPLICATE") completedReportRows.push({ index: row.sourceRowIndex, kind: "EXACT_DUPLICATE", errors: ["Matching registration already exists; skipped without overwriting."] });
+    if (row.outcome === "HELD_FOR_REVIEW") completedReportRows.push({ index: row.sourceRowIndex, kind: reviewTypes.get(row.sourceRowIndex) ?? "SAME_CONTACT_DIFF_NAME", errors: ["Flagged for administrator review; not inserted."] });
+  }
+
+  let errorReportPath: string | null = null;
+  try { errorReportPath = await writeErrorReport(batchId, completedReportRows); } catch (reportError) { console.error("REPORT_WRITE_ERROR", safeLogError(reportError)); }
+  if (errorReportPath) await tx.importBatch.update({ where: { id: batchId }, data: { errorReportPath } });
+  return errorReportPath;
+}
+
+export async function recoverImportReport(batchId: string): Promise<string | null> { return ensureImportReport(batchId); }
+
+export async function ensureImportReport(batchId: string): Promise<string | null> {
+  return prisma.$transaction(async (tx) => {
+    const batch = await tx.importBatch.findUnique({ where: { id: batchId } }); if (!batch || batch.status !== "COMPLETED") return null;
+    if (batch.errorReportPath && await reportFileExists(batch.errorReportPath)) return batch.errorReportPath;
+    return recoverCompletedImportReport(batch, tx);
+  }, { timeout: 30_000, maxWait: 10_000 });
+}
+
 export async function commitImport(batchId: string, actorId: string): Promise<ImportSummary> {
   try {
     return await commitImportInner(batchId, actorId);
@@ -264,22 +307,8 @@ async function commitImportInner(batchId: string, actorId: string): Promise<Impo
       const batch = await tx.importBatch.findUnique({ where: { id: batchId } });
       if (!batch) throw new Error("Import batch not found");
       if (batch.status === "COMPLETED") {
-        if (batch.errorReportPath) return summaryFromBatch(batch, actorId, administrator);
-
-        const storedRows = await tx.importedRow.findMany({ where: { batchId } });
-        const storedReviews = await tx.duplicateReview.findMany({ where: { batchId } });
-        const reviewTypes = new Map(storedReviews.map((review) => [review.sourceRowIndex, review.type]));
-        const completedReportRows: ReportRow[] = [];
-        for (const row of storedRows) {
-          if (row.outcome === "INVALID") completedReportRows.push({ index: row.sourceRowIndex, kind: "INVALID", errors: invalidMessages(row.errorsJson) });
-          if (row.outcome === "EXACT_DUPLICATE") completedReportRows.push({ index: row.sourceRowIndex, kind: "EXACT_DUPLICATE", errors: ["Matching registration already exists; skipped without overwriting."] });
-          if (row.outcome === "HELD_FOR_REVIEW") completedReportRows.push({ index: row.sourceRowIndex, kind: reviewTypes.get(row.sourceRowIndex) ?? "SAME_CONTACT_DIFF_NAME", errors: ["Flagged for administrator review; not inserted."] });
-        }
-
-        let errorReportPath: string | null = null;
-        try { errorReportPath = await writeErrorReport(batchId, completedReportRows); } catch (reportError) { console.error("REPORT_WRITE_ERROR", reportError); }
-        if (errorReportPath) await tx.importBatch.update({ where: { id: batchId }, data: { errorReportPath } });
-        return summaryFromBatch(batch, actorId, administrator);
+        if (batch.errorReportPath && await reportFileExists(batch.errorReportPath)) return summaryFromBatch(batch, actorId, administrator);
+        await recoverCompletedImportReport(batch, tx); return summaryFromBatch(batch, actorId, administrator);
       }
 
       const rows = await readBatchRows(batch);
@@ -342,7 +371,7 @@ async function commitImportInner(batchId: string, actorId: string): Promise<Impo
 
       // Report writing is best-effort but must not corrupt DB insertion on filesystem hiccups.
       let errorReportPath: string | null = null;
-      try { errorReportPath = await writeErrorReport(batchId, reportRows); } catch (reportError) { console.error("REPORT_WRITE_ERROR", reportError); errorReportPath = null; }
+      try { errorReportPath = await writeErrorReport(batchId, reportRows); } catch (reportError) { console.error("REPORT_WRITE_ERROR", safeLogError(reportError)); errorReportPath = null; }
 
       await tx.importBatch.update({
         where: { id: batchId },

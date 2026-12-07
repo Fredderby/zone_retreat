@@ -1,20 +1,282 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { LoaderCircle } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import type { Distribution } from "@/lib/analytics/dashboard";
 
-const colors = ["#0b1f3a", "#1d4ed8", "#3b82f6", "#93c5fd", "#b88a44", "#10b981", "#f59e0b", "#64748b", "#8b5cf6", "#ef4444"];
-const axis = { fontSize: 11, fill: "#64748b" };
+const colors = [
+  "#0ea5e9", // sky-500
+  "#22c55e", // green-500
+  "#f59e0b", // amber-500
+  "#ef4444", // red-500
+  "#a855f7", // purple-500
+  "#ec4899", // pink-500
+  "#06b6d4", // cyan-500
+  "#f97316", // orange-500
+  "#84cc16", // lime-500
+  "#6366f1", // indigo-500
+];
 
-export function ChartCard({ title, children, empty }: { title: string; children: React.ReactNode; empty: boolean }) {
-  return <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="mb-4 text-sm font-semibold text-slate-800">{title}</h2><div className="h-72">{empty ? <div className="flex h-full items-center justify-center rounded-lg bg-slate-50 text-sm text-slate-500">No registration data yet.</div> : children}</div></div>;
+const gradientColors = [
+  "url(#gradient-sky)",
+  "url(#gradient-green)",
+  "url(#gradient-amber)",
+  "url(#gradient-red)",
+  "url(#gradient-purple)",
+  "url(#gradient-pink)",
+  "url(#gradient-cyan)",
+  "url(#gradient-orange)",
+  "url(#gradient-lime)",
+  "url(#gradient-indigo)",
+];
+
+const axis = { fontSize: 11, fill: "#64748b", fontFamily: "inherit" };
+const gradientId = (hex: string) => `gradient-${hex.replace("#", "")}`;
+const tooltipStyle = {
+  borderRadius: "12px",
+  border: "none",
+  boxShadow: "0 20px 40px -20px rgba(15, 23, 42, 0.35)",
+  background: "rgba(255, 255, 255, 0.98)",
+  backdropFilter: "blur(8px)",
+  padding: "12px 16px",
+};
+
+function ChartDefs() {
+  return (
+    <defs>
+      {colors.map((color) => (
+        <linearGradient key={color} id={gradientId(color)} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity={0.9} />
+          <stop offset="100%" stopColor={color} stopOpacity={0.15} />
+        </linearGradient>
+      ))}
+    </defs>
+  );
 }
 
-export function BarDistributionChart({ title, data }: { title: string; data: Distribution[] }) {
+export function ChartCard({
+  title,
+  children,
+  empty,
+  loading = false,
+}: {
+  title: string;
+  children: React.ReactNode;
+  empty: boolean;
+  loading?: boolean;
+}) {
+  return (
+    <div className="premium-card p-5 relative overflow-hidden" aria-busy={loading}>
+      <div className="absolute inset-0 bg-gradient-to-br from-sky-50/30 to-transparent pointer-events-none" />
+      <h2 className="mb-4 flex items-center gap-2 text-[12px] font-semibold tracking-[-0.01em] text-slate-900 relative z-10">
+        <span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-sky-600" />
+        {title}
+      </h2>
+      <div className="h-72 relative z-10">
+        {loading ? (
+          <div className="flex h-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-200 bg-slate-50 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500">
+            <svg className="h-6 w-6 text-sky-500 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
+              <path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round">
+                <animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" />
+              </path>
+            </svg>
+            <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-500">Loading chart</span>
+          </div>
+        ) : empty ? (
+          <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-sm text-slate-500">
+            No registration data yet.
+          </div>
+        ) : (
+          children
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function BarDistributionChart({
+  title,
+  data,
+  loading = false,
+}: {
+  title: string;
+  data: Distribution[];
+  loading?: boolean;
+}) {
   const chartData = [...data].sort((a, b) => b.value - a.value).slice(0, 12);
-  return <ChartCard title={title} empty={!chartData.length}><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData} margin={{ top: 4, right: 8, left: -12, bottom: 24 }}><CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" /><XAxis dataKey="name" tick={axis} interval={0} angle={-25} textAnchor="end" height={55} /><YAxis allowDecimals={false} tick={axis} /><Tooltip /><Bar dataKey="value" name="Registrations" radius={[5, 5, 0, 0]} fill="#1d4ed8" /><Legend /></BarChart></ResponsiveContainer></ChartCard>;
+  return (
+    <ChartCard title={title} empty={!chartData.length} loading={loading}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={chartData} margin={{ top: 4, right: 12, left: 8, bottom: 28 }}>
+          <ChartDefs />
+          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+          <XAxis
+            dataKey="name"
+            tick={axis}
+            interval={0}
+            angle={-20}
+            textAnchor="end"
+            height={55}
+            tickLine={false}
+            axisLine={false}
+            tickMargin={8}
+          />
+          <YAxis
+            allowDecimals={false}
+            tick={axis}
+            tickLine={false}
+            axisLine={false}
+            tickCount={5}
+            width={40}
+          />
+          <Tooltip contentStyle={tooltipStyle} formatter={(value) => [value?.toLocaleString() ?? "0", "Registrations"]} />
+          <Bar
+            dataKey="value"
+            name="Registrations"
+            radius={[6, 6, 0, 0]}
+            fillOpacity={0.95}
+            fill={`url(#${gradientId(colors[0])})`}
+          >
+            {chartData.map((entry, index) => (
+              <Cell key={`cell-${index}`} fill={`url(#${gradientId(colors[index % colors.length])})`} />
+            ))}
+          </Bar>
+          <Legend
+            wrapperStyle={{ paddingTop: 16 }}
+            formatter={(name: string) => <span style={{ fontSize: 11, color: "#64748b", fontWeight: 500 }}>{name}</span>}
+          />
+        </BarChart>
+      </ResponsiveContainer>
+    </ChartCard>
+  );
 }
 
-export function PieDistributionChart({ title, data }: { title: string; data: Distribution[] }) { return <ChartCard title={title} empty={!data.length}><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data} dataKey="value" nameKey="name" innerRadius={52} outerRadius={88} paddingAngle={3}>{data.map((_, i) => <Cell key={i} fill={colors[i % colors.length]} />)}</Pie><Tooltip /><Legend /></PieChart></ResponsiveContainer></ChartCard>; }
+export function PieDistributionChart({
+  title,
+  data,
+  loading = false,
+}: {
+  title: string;
+  data: Distribution[];
+  loading?: boolean;
+}) {
+  return (
+    <ChartCard title={title} empty={!data.length} loading={loading}>
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={data}
+            dataKey="value"
+            nameKey="name"
+            innerRadius={56}
+            outerRadius={92}
+            paddingAngle={4}
+            label={({ name, percent }) => (
+              <text
+                fill="#475569"
+                fontSize={11}
+                fontWeight={500}
+                fontFamily="inherit"
+              >
+                {name} {(percent != null ? percent * 100 : 0).toFixed(1)}%
+              </text>
+            )}
+            labelLine={false}
+          >
+            {data.map((_, i) => (
+              <Cell key={i} fill={colors[i % colors.length]} />
+            ))}
+          </Pie>
+          <Tooltip
+            contentStyle={{
+              ...tooltipStyle,
+              background: "rgba(255, 255, 255, 0.98)",
+            }}
+            formatter={(value, name) => [value?.toLocaleString() ?? "0", name]}
+          />
+          <Legend
+            layout="vertical"
+            align="right"
+            verticalAlign="middle"
+            iconType="circle"
+            iconSize={8}
+            wrapperStyle={{ paddingTop: 20 }}
+            formatter={(name: string) => <span style={{ fontSize: 11, color: "#475569", fontWeight: 500 }}>{name}</span>}
+          />
+        </PieChart>
+      </ResponsiveContainer>
+    </ChartCard>
+  );
+}
 
-export function TrendChart({ title, data }: { title: string; data: Distribution[] }) { return <ChartCard title={title} empty={!data.length}><ResponsiveContainer width="100%" height="100%"><LineChart data={data} margin={{ top: 8, right: 12, left: -12, bottom: 8 }}><CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" /><XAxis dataKey="name" tick={axis} minTickGap={24} /><YAxis allowDecimals={false} tick={axis} /><Tooltip /><Line type="monotone" dataKey="value" name="Registrations" stroke="#0b1f3a" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} /></LineChart></ResponsiveContainer></ChartCard>; }
+export function TrendChart({
+  title,
+  data,
+  loading = false,
+}: {
+  title: string;
+  data: Distribution[];
+  loading?: boolean;
+}) {
+  return (
+    <ChartCard title={title} empty={!data.length} loading={loading}>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 8, right: 16, left: 8, bottom: 8 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+          <XAxis
+            dataKey="name"
+            tick={axis}
+            minTickGap={24}
+            tickLine={false}
+            axisLine={false}
+            tickMargin={8}
+            angle={-20}
+            textAnchor="end"
+            height={50}
+          />
+          <YAxis
+            allowDecimals={false}
+            tick={axis}
+            tickLine={false}
+            axisLine={false}
+            tickCount={5}
+            width={40}
+          />
+          <Tooltip contentStyle={tooltipStyle} formatter={(value) => [value?.toLocaleString() ?? "0", "Registrations"]} />
+          <Line
+            type="monotone"
+            dataKey="value"
+            name="Registrations"
+            stroke="#0ea5e9"
+            strokeWidth={3}
+            dot={false}
+            activeDot={{ r: 6, fill: "#0ea5e9", stroke: "#fff", strokeWidth: 2 }}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            animationDuration={800}
+            animationEasing="ease-out"
+          />
+          <Legend
+            wrapperStyle={{ paddingTop: 16 }}
+            formatter={(name: string) => <span style={{ fontSize: 11, color: "#64748b", fontWeight: 500 }}>{name}</span>}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </ChartCard>
+  );
+}
