@@ -8,7 +8,7 @@ import { safeLogError } from "@/lib/safe-error";
 
 export async function POST(request: Request) {
   try {
-    const actor = await requirePermission("registrations:write");
+    const actor = await requirePermission("registrations:create");
     const parsed = eventRegistrationSchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) return NextResponse.json({ error: "Invalid registration details", issues: parsed.error.issues }, { status: 400 });
 

@@ -5,7 +5,7 @@ export const metadata = { title: "Event registration — December 2026 Retreat" 
 
 export default async function EventRegistrationPage() {
   let allowed = false;
-  try { await requirePermission("registrations:write"); allowed = true; } catch { /* redirect handled by proxy */ }
+  try { await requirePermission("registrations:create"); allowed = true; } catch { /* redirect handled by proxy */ }
   if (!allowed) return <p className="p-6 text-sm">You do not have permission to create registrations.</p>;
   return <EventRegistrationForm />;
 }

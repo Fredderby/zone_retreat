@@ -40,7 +40,7 @@ export const navGroups: NavGroup[] = [
     icon: Users,
     items: [
       { name: "All registrations", href: "/registrations", icon: Users, permission: "registrations:read" },
-      { name: "Event registration", href: "/event-registration", icon: ClipboardCheck, permission: "registrations:write" },
+      { name: "Event registration", href: "/event-registration", icon: ClipboardCheck, permission: "registrations:create" },
       { name: "Import registrations", href: "/import", icon: FileUp, permission: "import:write" },
       { name: "Duplicate review", href: "/import/review", icon: GitCompareArrows, permission: "import:write" },
     ],

@@ -3,6 +3,7 @@ import type { UserRole } from "@/generated/prisma/client";
 export const ALL_PERMISSIONS = [
   "dashboard:read",
   "registrations:read",
+  "registrations:create",
   "registrations:write",
   "import:write",
   "analytics:read",
@@ -42,6 +43,7 @@ export const PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   ADMIN: [
     "dashboard:read",
     "registrations:read",
+    "registrations:create",
     "registrations:write",
     "import:write",
     "analytics:read",
@@ -56,6 +58,7 @@ export const PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   REGISTRATION_OFFICER: [
     "dashboard:read",
     "registrations:read",
+    "registrations:create",
     "verification:read",
     "verification:write",
   ],

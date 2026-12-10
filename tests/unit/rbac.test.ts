@@ -6,6 +6,7 @@ describe("PERMISSIONS", () => {
     expect(ALL_PERMISSIONS).toEqual([
       "dashboard:read",
       "registrations:read",
+      "registrations:create",
       "registrations:write",
       "import:write",
       "analytics:read",
@@ -31,6 +32,8 @@ describe("PERMISSIONS", () => {
   it("lets a registration officer verify but not manage backups", () => {
     expect(PERMISSIONS.REGISTRATION_OFFICER).toContain("verification:write");
     expect(PERMISSIONS.REGISTRATION_OFFICER).toContain("registrations:read");
+    expect(PERMISSIONS.REGISTRATION_OFFICER).toContain("registrations:create");
+    expect(PERMISSIONS.REGISTRATION_OFFICER).not.toContain("registrations:write");
     expect(PERMISSIONS.REGISTRATION_OFFICER).not.toContain("backups:write");
     expect(PERMISSIONS.REGISTRATION_OFFICER).not.toContain("users:write");
   });
@@ -38,6 +41,7 @@ describe("PERMISSIONS", () => {
   it("lets a catering officer export diet data but not edit registrations", () => {
     expect(PERMISSIONS.CATERING_OFFICER).toContain("diet:export");
     expect(PERMISSIONS.CATERING_OFFICER).toContain("diet:read");
+    expect(PERMISSIONS.CATERING_OFFICER).not.toContain("registrations:create");
     expect(PERMISSIONS.CATERING_OFFICER).not.toContain("registrations:write");
   });
 
