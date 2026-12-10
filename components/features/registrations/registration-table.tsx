@@ -5,33 +5,73 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query/keys";
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, LoaderCircle, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, LoaderCircle, Search, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 
 type RegistrationRow = { [key: string]: string | number | boolean | null };
 type FilterOptions = { regions: string[]; districts: string[]; assemblies: string[]; ageGroups: string[]; churchStatuses: string[] };
 
 const REMOVED_FILTER_PARAMS = ["district", "assembly", "churchStatus"] as const;
+const CLEAR_FILTER_PARAMS = ["q", "gender", "ageGroup", "region", "verified", ...REMOVED_FILTER_PARAMS] as const;
+const PAGE_SIZE_OPTIONS = ["10", "20", "50", "100"];
 
 const columns = [
-  ["fullNameRaw", "Full Name"], ["gender", "Gender"], ["ageGroup", "Age Group"],
-  ["contactRaw", "Contact Number"], ["whatsappRaw", "WhatsApp Number"],
-  ["regionGroupRaw", "Region/Group"], ["departmentUnit", "Role status"], ["churchStatusRaw", "Category"],
-  ["verificationStatus", "Verification Status"],
+  ["fullNameRaw", "Full name"],
+  ["gender", "Gender"],
+  ["ageGroup", "Age"],
+  ["contactRaw", "Contact"],
+  ["regionGroupRaw", "Group"],
+  ["departmentUnit", "Role status"],
+  ["churchStatusRaw", "Category"],
+  ["verificationStatus", "Verification"],
 ] as const;
 
 const filters = [
   ["gender", "All genders", [["MALE", "Male"], ["FEMALE", "Female"], ["UNKNOWN", "Unknown"]]],
-  ["ageGroup", "All age groups", null], ["region", "All regions", null], ["verified", "Verification: all", [["verified", "Verified"], ["unverified", "Unverified"]]],
+  ["ageGroup", "All age groups", null],
+  ["region", "All regions", null],
+  ["verified", "Verification: all", [["verified", "Verified"], ["unverified", "Unverified"]]],
 ] as const;
+
+function cell(value: unknown, fallback = "—"): string {
+  const trimmed = String(value ?? "").trim();
+  return trimmed || fallback;
+}
+
+function displayName(value: unknown): string { return cell(value, ""); }
+function initials(value: string): string { return value.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "?"; }
+function formatGender(value: unknown): string {
+  const normalized = cell(value, "UNKNOWN").toUpperCase();
+  if (normalized === "MALE") return "Male";
+  if (normalized === "FEMALE") return "Female";
+  if (normalized === "OTHER") return "Other";
+  return "Unknown";
+}
+function genderTone(value: string): string {
+  if (value === "Male") return "border border-blue-200 bg-blue-50 text-blue-700";
+  if (value === "Female") return "border border-rose-200 bg-rose-50 text-rose-700";
+  if (value === "Other") return "border border-violet-200 bg-violet-50 text-violet-700";
+  return "border border-slate-200 bg-slate-50 text-slate-600";
+}
+function verification(value: unknown): string { return cell(value, "UNVERIFIED").toUpperCase(); }
+
+function SortIcon({ active, order }: { active: boolean; order: string }) {
+  if (!active) return <ArrowUpDown className="h-3 w-3 opacity-35" />;
+  return order === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
+}
 
 export function RegistrationTable() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const current = Object.fromEntries(searchParams.entries());
-  const queryString = useMemo(() => { const p = new URLSearchParams(searchParams.toString()); for (const key of REMOVED_FILTER_PARAMS) p.delete(key); return p.toString(); }, [searchParams]);
   const [search, setSearch] = useState(current.q ?? "");
+
+  const queryString = useMemo(() => {
+    const p = new URLSearchParams(searchParams.toString());
+    for (const key of REMOVED_FILTER_PARAMS) p.delete(key);
+    return p.toString();
+  }, [searchParams]);
 
   useEffect(() => { setSearch(current.q ?? ""); }, [current.q]);
   useEffect(() => {
@@ -41,11 +81,20 @@ export function RegistrationTable() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
+  function replaceWith(params: URLSearchParams) { router.replace(`${pathname}?${params.toString()}`, { scroll: false }); }
   function setParam(key: string, value: string, resetPage = true) {
     const params = new URLSearchParams(searchParams.toString());
     if (value) params.set(key, value); else params.delete(key);
     if (resetPage) params.set("page", "1");
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    replaceWith(params);
+  }
+
+  function clearFilters() {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const key of CLEAR_FILTER_PARAMS) params.delete(key);
+    params.set("page", "1");
+    replaceWith(params);
+    setSearch("");
   }
 
   const query = useQuery({
@@ -56,9 +105,20 @@ export function RegistrationTable() {
 
   const rows: RegistrationRow[] = query.data?.rows ?? [];
   const total: number = query.data?.total ?? 0;
-  const page = Number(current.page ?? 1);
-  const pageSize = Number(current.pageSize ?? 20);
-  const exportUrl = `/api/registrations/export?${useMemo(() => { const p = new URLSearchParams(searchParams.toString()); p.delete("page"); p.delete("pageSize"); for (const key of REMOVED_FILTER_PARAMS) p.delete(key); return p.toString(); }, [searchParams]).toString()}`;
+  const page = Math.max(1, Number(current.page ?? 1) || 1);
+  const pageSize = PAGE_SIZE_OPTIONS.includes(String(current.pageSize ?? "20")) ? Number(current.pageSize ?? 20) : 20;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const shownFrom = total ? (page - 1) * pageSize + 1 : 0;
+  const shownTo = Math.min(page * pageSize, total);
+  const activeFilterCount = CLEAR_FILTER_PARAMS.filter((key) => Boolean(current[key])).length;
+  const verifiedOnPage = rows.filter((row) => row.verificationStatus === "VERIFIED").length;
+
+  const exportUrl = `/api/registrations/export?${useMemo(() => {
+    const p = new URLSearchParams(searchParams.toString());
+    p.delete("page"); p.delete("pageSize");
+    for (const key of REMOVED_FILTER_PARAMS) p.delete(key);
+    return p.toString();
+  }, [searchParams]).toString()}`;
 
   const filterOptions = (key: string): string[] => {
     if (key === "ageGroup") return options.data?.ageGroups ?? [];
@@ -68,14 +128,32 @@ export function RegistrationTable() {
 
   const activeSort = current.sort ?? "fullName";
   const order = current.order ?? "asc";
-  function apiSortKey(key: string): string { return key === "fullNameRaw" ? "fullName" : key === "contactRaw" ? "contactNumber" : key; }
-  function toggleSort(sort: string) { const p = new URLSearchParams(searchParams.toString()); p.set("sort", sort); p.set("order", activeSort === sort && order === "asc" ? "desc" : "asc"); router.replace(`${pathname}?${p.toString()}`, { scroll: false }); }
+  function apiSortKey(key: string): string { return key === "fullNameRaw" ? "fullName" : key === "contactRaw" ? "contactNumber" : key === "regionGroupRaw" ? "regionGroup" : key; }
+  function toggleSort(sort: string) { const p = new URLSearchParams(searchParams.toString()); p.set("sort", sort); p.set("order", activeSort === sort && order === "asc" ? "desc" : "asc"); replaceWith(p); }
+  function goToPage(nextPage: number) { const safe = Math.max(1, Math.min(pageCount, nextPage)); setParam("page", String(safe), false); }
+  function setPageSize(value: string) { setParam("pageSize", value); }
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-4 px-1 py-2">
-      <PageHeader eyebrow="Registration desk" title="Registrations" description="Search the full participant register, edit validated details and prepare filtered exports." actions={<><Link href="/import" className="header-action-secondary">Import registrations</Link><a href={exportUrl} aria-label="Export filtered to Excel" className="header-action-primary"><Download className="h-4 w-4" />Export filtered</a></>} meta={<><span>{total.toLocaleString()} matching records</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Name, contact, church and verification filters</span></>} />
+      <PageHeader
+        eyebrow="Registration desk"
+        title="Registrations"
+        description="Search the full participant register, verify records, inspect attendance details and prepare filtered exports."
+        actions={<><Link href="/import" className="header-action-secondary">Import registrations</Link><a href={exportUrl} aria-label="Export filtered to Excel" className="header-action-primary"><Download className="h-4 w-4" />Export filtered</a></>}
+        meta={<><span>{total.toLocaleString()} matching records</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Name, contact, region, role and verification filters</span></>}
+      />
+
+      <section className="grid gap-3 sm:grid-cols-3" aria-label="Registration view summary">
+        <div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">Matching registrations</p><p className="mt-2 text-2xl font-bold tracking-[-0.03em] text-slate-950">{total.toLocaleString()}</p><p className="mt-1 text-xs text-slate-500">Across all pages</p></div>
+        <div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">On this page</p><p className="mt-2 text-2xl font-bold tracking-[-0.03em] text-slate-950">{rows.length}</p><p className="mt-1 text-xs text-slate-500">{verifiedOnPage} verified shown</p></div>
+        <div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">Result window</p><p className="mt-2 text-2xl font-bold tracking-[-0.03em] text-slate-950">{shownFrom}–{shownTo}</p><p className="mt-1 text-xs text-slate-500">Page {page} of {pageCount}</p></div>
+      </section>
 
       <div className="premium-card p-4">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div><p className="text-sm font-semibold text-slate-950">Search &amp; refine</p><p className="mt-0.5 text-xs text-slate-500">Find any registration and narrow what you need.</p></div>
+          {activeFilterCount > 0 && <button type="button" onClick={clearFilters} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"><X className="h-3.5 w-3.5" />Clear {activeFilterCount} filter{activeFilterCount === 1 ? "" : "s"}</button>}
+        </div>
         <div className="grid gap-3 lg:grid-cols-4">
           <label className="relative lg:col-span-2"><span className="sr-only">Search registrations</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, contact number or email…" className="premium-input h-10 w-full pl-9 pr-3 text-sm" /></label>
           {filters.map(([key, label, staticOptions]) => { const keyString = String(key); return <label key={keyString} className="text-sm"><span className="sr-only">{label}</span><select value={current[keyString] ?? ""} onChange={(e) => setParam(keyString, e.target.value)} className="premium-input h-10 w-full px-3"><option value="">{label}</option>{(staticOptions ? [...staticOptions] : filterOptions(keyString).map((value) => [value, value] as const)).map(([value, text]) => <option key={String(value)} value={String(value)}>{String(text)}</option>)}</select></label>; })}
@@ -83,11 +161,37 @@ export function RegistrationTable() {
       </div>
 
       <div className="executive-table-wrap">
-        <table className="executive-table min-w-[1100px]"><thead><tr>{columns.map(([key, label]) => <th key={key} className="p-3 text-left"><button type="button" onClick={() => toggleSort(apiSortKey(key))} className="inline-flex min-h-11 items-center gap-1.5 hover:text-slate-900">{label}{activeSort === apiSortKey(key) ? order === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" /> : <ArrowUpDown className="h-3 w-3 opacity-40" />}</button></th>)}<th className="p-3 text-right">Actions</th></tr></thead>
-          <tbody className="divide-y divide-slate-100">{!rows.length ? <tr><td colSpan={10} className="table-empty">{query.isLoading ? <LoaderCircle className="mx-auto h-5 w-5 animate-spin" /> : "No registrations match these filters."}</td></tr> : rows.map((row) => <tr key={String(row.id)} className="hover:bg-slate-50"><td className="p-3"><Link className="font-semibold hover:underline" href={`/registrations/${row.id}`}>{String(row.fullNameRaw ?? "")}</Link></td><td className="p-3">{String(row.gender ?? "UNKNOWN")}</td><td className="p-3">{String(row.ageGroup ?? "—")}</td><td className="p-3 font-mono text-xs">{String(row.contactRaw ?? "—")}</td><td className="p-3 font-mono text-xs">{String(row.whatsappRaw ?? "—")}</td><td className="p-3">{String(row.regionGroupRaw ?? "—")}</td><td className="p-3">{String(row.departmentUnit ?? "—").trim() || "—"}</td><td className="p-3">{String(row.churchStatusRaw ?? "—").trim() || "—"}</td><td className="p-3"><span className={`status-pill ${row.verificationStatus === "VERIFIED" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{String(row.verificationStatus ?? "UNVERIFIED")}</span></td><td className="p-3 text-right"><Link href={`/registrations/${row.id}`} className="executive-table-action">View Details</Link></td></tr>)}</tbody></table>
+        <table className="executive-table min-w-[980px]">
+          <thead><tr>{columns.map(([key, label]) => { const sortKey = apiSortKey(key); const active = activeSort === sortKey; return <th key={key} className="p-3 text-left" scope="col" aria-sort={active ? order === "asc" ? "ascending" : "descending" : "none"}><button type="button" onClick={() => toggleSort(sortKey)} className="inline-flex min-h-11 items-center gap-1.5 hover:text-slate-900">{label}<SortIcon active={active} order={order} /></button></th>; })}<th className="p-3 text-right" scope="col">Actions</th></tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {!rows.length ? <tr><td colSpan={columns.length + 1} className="table-empty">{query.isLoading ? <LoaderCircle className="mx-auto h-5 w-5 animate-spin" /> : query.isError ? "Registrations could not be loaded." : "No registrations match these filters."}</td></tr> : rows.map((row) => { const name = displayName(row.fullNameRaw); const verified = verification(row.verificationStatus) === "VERIFIED"; return <tr key={String(row.id)} className="hover:bg-slate-50">
+              <td className="cell-name whitespace-nowrap p-3"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-blue-600 align-middle text-[10px] font-bold text-white shadow-sm" aria-hidden="true">{initials(name)}</span><Link className="name-link align-middle font-semibold hover:underline" href={`/registrations/${row.id}`} title={name}>{name}</Link></td>
+              <td className="p-3"><span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${genderTone(formatGender(row.gender))}`}>{formatGender(row.gender)}</span></td>
+              <td className="p-3 text-slate-600">{cell(row.ageGroup)}</td>
+              <td className="p-3 font-mono text-xs whitespace-nowrap">{cell(row.contactRaw)}</td>
+              <td className="p-3 text-slate-600">{cell(row.regionGroupRaw)}</td>
+              <td className="p-3 text-slate-700">{cell(row.departmentUnit)}</td>
+              <td className="p-3"><span className="rounded-full border border-sky-100 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700">{cell(row.churchStatusRaw)}</span></td>
+              <td className="p-3"><span className={`status-pill ${verified ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{verified ? "Verified" : "Pending"}</span></td>
+              <td className="p-3 text-right"><Link href={`/registrations/${row.id}`} className="executive-table-action">View Details</Link></td>
+            </tr>; })}
+          </tbody>
+        </table>
       </div>
 
-      <div className="flex items-center justify-between gap-3 text-sm text-slate-500"><span>{total} registration{total === 1 ? "" : "s"}</span><div className="flex items-center gap-2"><button type="button" disabled={page <= 1} onClick={() => setParam("page", String(page - 1), false)} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">Previous</button><span>Page {page} of {Math.max(1, Math.ceil(total / pageSize))}</span><button type="button" disabled={page * pageSize >= total} onClick={() => setParam("page", String(page + 1), false)} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">Next</button></div></div>
+      <div className="flex flex-col gap-3 rounded-[1.05rem] border border-[var(--border)] bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-slate-500" aria-live="polite">Showing <strong className="font-semibold text-slate-800">{shownFrom}</strong>–<strong className="font-semibold text-slate-800">{shownTo}</strong> of <strong className="font-semibold text-slate-800">{total}</strong> registration{total === 1 ? "" : "s"}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-500">Rows<select value={String(pageSize)} onChange={(e) => setPageSize(e.target.value)} className="premium-input h-9 px-2 text-sm">{PAGE_SIZE_OPTIONS.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+          <div className="flex items-center gap-1">
+            <button type="button" title="First page" aria-label="First page" disabled={page <= 1} onClick={() => goToPage(1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"><ChevronsLeft className="h-4 w-4" /></button>
+            <button type="button" title="Previous page" aria-label="Previous page" disabled={page <= 1} onClick={() => goToPage(page - 1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
+            <span className="min-w-[6.5rem] text-center text-sm font-semibold text-slate-700">Page {page} of {pageCount}</span>
+            <button type="button" title="Next page" aria-label="Next page" disabled={page >= pageCount} onClick={() => goToPage(page + 1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
+            <button type="button" title="Last page" aria-label="Last page" disabled={page >= pageCount} onClick={() => goToPage(pageCount)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"><ChevronsRight className="h-4 w-4" /></button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
