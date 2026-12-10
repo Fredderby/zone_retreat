@@ -43,10 +43,18 @@ export const EVENT_ROLE_STATUSES = [
 
 export const EVENT_CATEGORIES = ["Adult", "Youth", "Children", "Campus", "YPF"] as const;
 export const EVENT_GENDERS = [["MALE", "male"], ["FEMALE", "female"]] as const;
+export const EVENT_POINT_REGISTRATION_START_DATE = "2026-12-20";
+
+function padDatePart(value: number): string { return String(value).padStart(2, "0"); }
+export function isEventPointRegistrationOpen(now: Date = new Date()): boolean {
+  const localDate = `${now.getFullYear()}-${padDatePart(now.getMonth() + 1)}-${padDatePart(now.getDate())}`;
+  return localDate >= EVENT_POINT_REGISTRATION_START_DATE;
+}
 
 export const eventRegistrationSchema = z.object({
   fullName: z.string().trim().min(1, "Full name is required.").max(255),
   contact: z.string().trim().min(1, "Contact number is required.").max(64),
+  attendeeOnSite: z.boolean().optional().default(false),
   gender: z.enum(["MALE", "FEMALE"]),
   group: z.enum(EVENT_GROUPS),
   ageGroup: z.enum(EVENT_AGE_GROUPS),

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { EVENT_AGE_GROUPS, EVENT_CATEGORIES, EVENT_GROUPS, EVENT_ROLE_STATUSES, eventRegistrationSchema, eventRegistrationToRaw } from "../../lib/event-registration";
+import { EVENT_AGE_GROUPS, EVENT_CATEGORIES, EVENT_GROUPS, EVENT_ROLE_STATUSES, eventRegistrationSchema, eventRegistrationToRaw, isEventPointRegistrationOpen } from "../../lib/event-registration";
 import { FIELD_KEYS } from "../../lib/normalize";
 
-const valid = { fullName: "Ama Mensah", contact: "0244000000", gender: "FEMALE", group: "Ablekuma", ageGroup: "18–25 years", roleStatus: "Member", category: "Adult" };
+const valid = { fullName: "Ama Mensah", contact: "0244000000", attendeeOnSite: false, gender: "FEMALE", group: "Ablekuma", ageGroup: "18–25 years", roleStatus: "Member", category: "Adult" };
 
 describe("event registration", () => {
   it("accepts only the requested fields with valid choices", () => {
@@ -11,6 +11,15 @@ describe("event registration", () => {
     expect(eventRegistrationSchema.safeParse({ ...valid, fullName: " " }).success).toBe(false);
     expect(eventRegistrationSchema.safeParse({ ...valid, contact: "" }).success).toBe(false);
     expect(eventRegistrationSchema.safeParse({ ...valid, group: "Unknown group" }).success).toBe(false);
+  });
+
+  it("opens event-point registration from 20 December 2026", () => {
+    expect(isEventPointRegistrationOpen(new Date(2026, 11, 19, 23, 59, 59))).toBe(false);
+    expect(isEventPointRegistrationOpen(new Date(2026, 11, 20, 0, 0, 0))).toBe(true);
+    expect(isEventPointRegistrationOpen(new Date(2026, 11, 20, 12, 0, 0))).toBe(true);
+    expect(isEventPointRegistrationOpen(new Date(2026, 11, 21))).toBe(true);
+    expect(isEventPointRegistrationOpen(new Date(2027, 0, 1))).toBe(true);
+    expect(isEventPointRegistrationOpen(new Date(2025, 11, 20))).toBe(false);
   });
 
   it("provides the exact event-point option lists", () => {
