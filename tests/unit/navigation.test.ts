@@ -19,7 +19,7 @@ describe("grouped navigation", () => {
   it("selects the longest matching child route, never two active items", () => {
     expect(findActiveNavigation("/import/review", navGroups)?.item.name).toBe("Duplicate review");
     expect(findActiveNavigation("/import", navGroups)?.item.name).toBe("Import registrations");
-    expect(findActiveNavigation("/registrations/abc", navGroups)?.item.name).toBe("All registrations");
+    expect(findActiveNavigation("/registrations/abc", navGroups)?.item.name).toBe("Members Info");
     expect(findActiveNavigation("/audit", navGroups)?.group.name).toBe("Administration");
     expect(findActiveNavigation("/missing", navGroups)).toBeNull();
   });

@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { EVENT_AGE_GROUPS, EVENT_CATEGORIES, EVENT_GROUPS, EVENT_ROLE_STATUSES, eventRegistrationSchema, eventRegistrationToRaw } from "../../lib/event-registration";
 import { FIELD_KEYS } from "../../lib/normalize";
 
-const valid = { fullName: "Ama Mensah", gender: "FEMALE", group: "Ablekuma", ageGroup: "18–25 years", roleStatus: "Member", category: "Adult" };
+const valid = { fullName: "Ama Mensah", contact: "0244000000", gender: "FEMALE", group: "Ablekuma", ageGroup: "18–25 years", roleStatus: "Member", category: "Adult" };
 
 describe("event registration", () => {
-  it("accepts only the six requested fields with valid choices", () => {
+  it("accepts only the requested fields with valid choices", () => {
     expect(eventRegistrationSchema.parse(valid)).toEqual(valid);
     expect(eventRegistrationSchema.safeParse({ ...valid, gender: "OTHER" }).success).toBe(false);
     expect(eventRegistrationSchema.safeParse({ ...valid, fullName: " " }).success).toBe(false);
+    expect(eventRegistrationSchema.safeParse({ ...valid, contact: "" }).success).toBe(false);
     expect(eventRegistrationSchema.safeParse({ ...valid, group: "Unknown group" }).success).toBe(false);
   });
 
@@ -22,11 +23,12 @@ describe("event registration", () => {
   it("maps event answers onto registration fields and leaves all other source fields empty", () => {
     const raw = eventRegistrationToRaw(eventRegistrationSchema.parse(valid));
     expect(raw.fullName).toBe("Ama Mensah");
+    expect(raw.contactNumber).toBe("0244000000");
     expect(raw.gender).toBe("Female");
     expect(raw.regionGroup).toBe("Ablekuma");
     expect(raw.ageGroup).toBe("18–25 years");
     expect(raw.departmentUnit).toBe("Member");
     expect(raw.churchStatus).toBe("Adult");
-    expect(FIELD_KEYS.filter((key) => raw[key]).sort()).toEqual(["ageGroup", "churchStatus", "departmentUnit", "fullName", "gender", "regionGroup"].sort());
+    expect(FIELD_KEYS.filter((key) => raw[key]).sort()).toEqual(["ageGroup", "churchStatus", "contactNumber", "departmentUnit", "fullName", "gender", "regionGroup"].sort());
   });
 });

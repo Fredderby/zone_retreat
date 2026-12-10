@@ -46,6 +46,7 @@ export const EVENT_GENDERS = [["MALE", "male"], ["FEMALE", "female"]] as const;
 
 export const eventRegistrationSchema = z.object({
   fullName: z.string().trim().min(1, "Full name is required.").max(255),
+  contact: z.string().trim().min(1, "Contact number is required.").max(64),
   gender: z.enum(["MALE", "FEMALE"]),
   group: z.enum(EVENT_GROUPS),
   ageGroup: z.enum(EVENT_AGE_GROUPS),
@@ -60,6 +61,7 @@ export function eventRegistrationToRaw(data: EventRegistrationInput): Record<Fie
   return {
     ...raw,
     fullName: data.fullName.trim(),
+    contactNumber: data.contact,
     gender: data.gender === "FEMALE" ? "Female" : "Male",
     ageGroup: data.ageGroup,
     regionGroup: data.group,
