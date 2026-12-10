@@ -11,6 +11,8 @@ import { PageHeader } from "@/components/layout/page-header";
 type RegistrationRow = { [key: string]: string | number | boolean | null };
 type FilterOptions = { regions: string[]; districts: string[]; assemblies: string[]; ageGroups: string[]; churchStatuses: string[] };
 
+const REMOVED_FILTER_PARAMS = ["district", "assembly", "churchStatus"] as const;
+
 const columns = [
   ["fullNameRaw", "Full Name"], ["gender", "Gender"], ["ageGroup", "Age Group"],
   ["contactRaw", "Contact Number"], ["whatsappRaw", "WhatsApp Number"],
@@ -20,7 +22,7 @@ const columns = [
 
 const filters = [
   ["gender", "All genders", [["MALE", "Male"], ["FEMALE", "Female"], ["UNKNOWN", "Unknown"]]],
-  ["ageGroup", "All age groups", null], ["region", "All regions", null], ["district", "All districts", null], ["assembly", "All assemblies", null], ["churchStatus", "All church statuses", null], ["verified", "Verification: all", [["verified", "Verified"], ["unverified", "Unverified"]]],
+  ["ageGroup", "All age groups", null], ["region", "All regions", null], ["verified", "Verification: all", [["verified", "Verified"], ["unverified", "Unverified"]]],
 ] as const;
 
 export function RegistrationTable() {
@@ -28,7 +30,7 @@ export function RegistrationTable() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const current = Object.fromEntries(searchParams.entries());
-  const queryString = searchParams.toString();
+  const queryString = useMemo(() => { const p = new URLSearchParams(searchParams.toString()); for (const key of REMOVED_FILTER_PARAMS) p.delete(key); return p.toString(); }, [searchParams]);
   const [search, setSearch] = useState(current.q ?? "");
 
   useEffect(() => { setSearch(current.q ?? ""); }, [current.q]);
@@ -56,14 +58,11 @@ export function RegistrationTable() {
   const total: number = query.data?.total ?? 0;
   const page = Number(current.page ?? 1);
   const pageSize = Number(current.pageSize ?? 20);
-  const exportUrl = `/api/registrations/export?${useMemo(() => { const p = new URLSearchParams(searchParams.toString()); p.delete("page"); p.delete("pageSize"); return p.toString(); }, [searchParams]).toString()}`;
+  const exportUrl = `/api/registrations/export?${useMemo(() => { const p = new URLSearchParams(searchParams.toString()); p.delete("page"); p.delete("pageSize"); for (const key of REMOVED_FILTER_PARAMS) p.delete(key); return p.toString(); }, [searchParams]).toString()}`;
 
   const filterOptions = (key: string): string[] => {
     if (key === "ageGroup") return options.data?.ageGroups ?? [];
     if (key === "region") return options.data?.regions ?? [];
-    if (key === "district") return options.data?.districts ?? [];
-    if (key === "assembly") return options.data?.assemblies ?? [];
-    if (key === "churchStatus") return [["PASTOR_MINISTER","Pastor/Minister"],["CHURCH_WORKER","Church Worker"],["OTHER","Other"],["UNKNOWN","Unknown"]].map(([v]) => v);
     return [];
   };
 
