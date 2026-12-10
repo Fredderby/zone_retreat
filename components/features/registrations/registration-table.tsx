@@ -12,9 +12,10 @@ type RegistrationRow = { [key: string]: string | number | boolean | null };
 type FilterOptions = { regions: string[]; districts: string[]; assemblies: string[]; ageGroups: string[]; churchStatuses: string[] };
 
 const columns = [
-  ["registrationCode", "Registration ID"], ["fullNameRaw", "Full Name"], ["gender", "Gender"], ["ageGroup", "Age Group"],
-  ["contactRaw", "Contact Number"], ["whatsappRaw", "WhatsApp Number"], ["localAssemblyRaw", "Local Assembly"], ["districtRaw", "District"],
-  ["regionGroupRaw", "Region/Group"], ["departmentUnit", "Role / Department"], ["churchStatus", "Role Status"], ["verificationStatus", "Verification Status"], ["createdAt", "Registration Date"],
+  ["fullNameRaw", "Full Name"], ["gender", "Gender"], ["ageGroup", "Age Group"],
+  ["contactRaw", "Contact Number"], ["whatsappRaw", "WhatsApp Number"],
+  ["regionGroupRaw", "Region/Group"], ["departmentUnit", "Role / Department"], ["churchStatus", "Role Status"],
+  ["verificationStatus", "Verification Status"],
 ] as const;
 
 const filters = [
@@ -66,8 +67,9 @@ export function RegistrationTable() {
     return [];
   };
 
-  const activeSort = current.sort ?? "createdAt";
-  const order = current.order ?? "desc";
+  const activeSort = current.sort ?? "fullName";
+  const order = current.order ?? "asc";
+  function apiSortKey(key: string): string { return key === "fullNameRaw" ? "fullName" : key === "contactRaw" ? "contactNumber" : key; }
   function toggleSort(sort: string) { const p = new URLSearchParams(searchParams.toString()); p.set("sort", sort); p.set("order", activeSort === sort && order === "asc" ? "desc" : "asc"); router.replace(`${pathname}?${p.toString()}`, { scroll: false }); }
 
   return (
@@ -82,8 +84,8 @@ export function RegistrationTable() {
       </div>
 
       <div className="executive-table-wrap">
-        <table className="executive-table min-w-[1500px]"><thead><tr>{columns.map(([key, label]) => <th key={key} className="p-3 text-left"><button type="button" onClick={() => toggleSort(key === "fullNameRaw" ? "fullName" : key === "contactRaw" ? "contactNumber" : key)} className="inline-flex min-h-11 items-center gap-1.5 hover:text-slate-900">{label}{activeSort === key ? order === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" /> : <ArrowUpDown className="h-3 w-3 opacity-40" />}</button></th>)}<th className="p-3 text-right">Actions</th></tr></thead>
-          <tbody className="divide-y divide-slate-100">{!rows.length ? <tr><td colSpan={14} className="p-10 text-center text-slate-500">{query.isLoading ? <LoaderCircle className="mx-auto h-5 w-5 animate-spin" /> : "No registrations match these filters."}</td></tr> : rows.map((row) => <tr key={String(row.id)} className="hover:bg-slate-50"><td className="p-3 font-mono text-xs font-semibold"><Link className="hover:underline" href={`/registrations/${row.id}`}>{String(row.registrationCode ?? row.id)}</Link></td><td className="p-3"><Link className="font-medium hover:underline" href={`/registrations/${row.id}`}>{String(row.fullNameRaw ?? "")}</Link></td><td className="p-3">{String(row.gender ?? "UNKNOWN")}</td><td className="p-3">{String(row.ageGroup ?? "—")}</td><td className="p-3 font-mono text-xs">{String(row.contactRaw ?? "—")}</td><td className="p-3 font-mono text-xs">{String(row.whatsappRaw ?? "—")}</td><td className="p-3">{String(row.localAssemblyRaw ?? "—")}</td><td className="p-3">{String(row.districtRaw ?? "—")}</td><td className="p-3">{String(row.regionGroupRaw ?? "—")}</td><td className="p-3">{String(row.departmentUnit ?? "—")}</td><td className="p-3">{String(row.churchStatus ?? "UNKNOWN")}</td><td className="p-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${row.verificationStatus === "VERIFIED" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{String(row.verificationStatus ?? "UNVERIFIED")}</span></td><td className="p-3 whitespace-nowrap text-slate-500">{row.createdAt ? new Date(String(row.createdAt)).toLocaleString() : row.submittedAtRaw ? String(row.submittedAtRaw) : "—"}</td><td className="p-3 text-right"><Link href={`/registrations/${row.id}`} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50">View Details</Link></td></tr>)}</tbody></table>
+        <table className="executive-table min-w-[1100px]"><thead><tr>{columns.map(([key, label]) => <th key={key} className="p-3 text-left"><button type="button" onClick={() => toggleSort(apiSortKey(key))} className="inline-flex min-h-11 items-center gap-1.5 hover:text-slate-900">{label}{activeSort === apiSortKey(key) ? order === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" /> : <ArrowUpDown className="h-3 w-3 opacity-40" />}</button></th>)}<th className="p-3 text-right">Actions</th></tr></thead>
+          <tbody className="divide-y divide-slate-100">{!rows.length ? <tr><td colSpan={10} className="table-empty">{query.isLoading ? <LoaderCircle className="mx-auto h-5 w-5 animate-spin" /> : "No registrations match these filters."}</td></tr> : rows.map((row) => <tr key={String(row.id)} className="hover:bg-slate-50"><td className="p-3"><Link className="font-semibold hover:underline" href={`/registrations/${row.id}`}>{String(row.fullNameRaw ?? "")}</Link></td><td className="p-3">{String(row.gender ?? "UNKNOWN")}</td><td className="p-3">{String(row.ageGroup ?? "—")}</td><td className="p-3 font-mono text-xs">{String(row.contactRaw ?? "—")}</td><td className="p-3 font-mono text-xs">{String(row.whatsappRaw ?? "—")}</td><td className="p-3">{String(row.regionGroupRaw ?? "—")}</td><td className="p-3">{String(row.departmentUnit ?? "—")}</td><td className="p-3">{String(row.churchStatus ?? "UNKNOWN")}</td><td className="p-3"><span className={`status-pill ${row.verificationStatus === "VERIFIED" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{String(row.verificationStatus ?? "UNVERIFIED")}</span></td><td className="p-3 text-right"><Link href={`/registrations/${row.id}`} className="executive-table-action">View Details</Link></td></tr>)}</tbody></table>
       </div>
 
       <div className="flex items-center justify-between gap-3 text-sm text-slate-500"><span>{total} registration{total === 1 ? "" : "s"}</span><div className="flex items-center gap-2"><button type="button" disabled={page <= 1} onClick={() => setParam("page", String(page - 1), false)} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">Previous</button><span>Page {page} of {Math.max(1, Math.ceil(total / pageSize))}</span><button type="button" disabled={page * pageSize >= total} onClick={() => setParam("page", String(page + 1), false)} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">Next</button></div></div>
