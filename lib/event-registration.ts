@@ -1,0 +1,69 @@
+import { z } from "zod";
+import { FIELD_KEYS, type FieldKey } from "./normalize";
+
+export const EVENT_GROUPS = [
+  "Abeka-Lapaz",
+  "Ablekuma",
+  "Accra New Town",
+  "Adabraka",
+  "Dansoman",
+  "Odorkor",
+  "Laterbiokorshie",
+  "Anyaa",
+  "Burma Camp",
+  "Labone",
+] as const;
+
+export const EVENT_AGE_GROUPS = [
+  "Below 12 years",
+  "12–17 years",
+  "18–25 years",
+  "26–40 years",
+  "41–60 years",
+  "Above 60 years",
+] as const;
+
+export const EVENT_ROLE_STATUSES = [
+  "Choristor",
+  "Member",
+  "Pastor",
+  "House Fellowship Teacher",
+  "Kitchen Support",
+  "Administrative Support",
+  "PA Support",
+  "Leader",
+  "Women Leader",
+  "Women Coordinator",
+  "Usher",
+  "Children Ministry",
+  "Welfare",
+  "Youth Ministry",
+  "Interpreter",
+] as const;
+
+export const EVENT_CATEGORIES = ["Adult", "Youth", "Children", "Campus", "YPF"] as const;
+export const EVENT_GENDERS = [["MALE", "male"], ["FEMALE", "female"]] as const;
+
+export const eventRegistrationSchema = z.object({
+  fullName: z.string().trim().min(1, "Full name is required.").max(255),
+  gender: z.enum(["MALE", "FEMALE"]),
+  group: z.enum(EVENT_GROUPS),
+  ageGroup: z.enum(EVENT_AGE_GROUPS),
+  roleStatus: z.enum(EVENT_ROLE_STATUSES),
+  category: z.enum(EVENT_CATEGORIES),
+});
+
+export type EventRegistrationInput = z.infer<typeof eventRegistrationSchema>;
+
+export function eventRegistrationToRaw(data: EventRegistrationInput): Record<FieldKey, string> {
+  const raw = Object.fromEntries(FIELD_KEYS.map((key) => [key, ""])) as Record<FieldKey, string>;
+  return {
+    ...raw,
+    fullName: data.fullName.trim(),
+    gender: data.gender === "FEMALE" ? "Female" : "Male",
+    ageGroup: data.ageGroup,
+    regionGroup: data.group,
+    departmentUnit: data.roleStatus,
+    churchStatus: data.category,
+  };
+}

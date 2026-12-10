@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { EVENT_AGE_GROUPS, EVENT_CATEGORIES, EVENT_GROUPS, EVENT_ROLE_STATUSES, eventRegistrationSchema, eventRegistrationToRaw } from "../../lib/event-registration";
+import { FIELD_KEYS } from "../../lib/normalize";
+
+const valid = { fullName: "Ama Mensah", gender: "FEMALE", group: "Ablekuma", ageGroup: "18–25 years", roleStatus: "Member", category: "Adult" };
+
+describe("event registration", () => {
+  it("accepts only the six requested fields with valid choices", () => {
+    expect(eventRegistrationSchema.parse(valid)).toEqual(valid);
+    expect(eventRegistrationSchema.safeParse({ ...valid, gender: "OTHER" }).success).toBe(false);
+    expect(eventRegistrationSchema.safeParse({ ...valid, fullName: " " }).success).toBe(false);
+    expect(eventRegistrationSchema.safeParse({ ...valid, group: "Unknown group" }).success).toBe(false);
+  });
+
+  it("provides the exact event-point option lists", () => {
+    expect(EVENT_GROUPS).toEqual(["Abeka-Lapaz", "Ablekuma", "Accra New Town", "Adabraka", "Dansoman", "Odorkor", "Laterbiokorshie", "Anyaa", "Burma Camp", "Labone"]);
+    expect(EVENT_AGE_GROUPS).toEqual(["Below 12 years", "12–17 years", "18–25 years", "26–40 years", "41–60 years", "Above 60 years"]);
+    expect(EVENT_ROLE_STATUSES).toEqual(["Choristor", "Member", "Pastor", "House Fellowship Teacher", "Kitchen Support", "Administrative Support", "PA Support", "Leader", "Women Leader", "Women Coordinator", "Usher", "Children Ministry", "Welfare", "Youth Ministry", "Interpreter"]);
+    expect(EVENT_CATEGORIES).toEqual(["Adult", "Youth", "Children", "Campus", "YPF"]);
+  });
+
+  it("maps event answers onto registration fields and leaves all other source fields empty", () => {
+    const raw = eventRegistrationToRaw(eventRegistrationSchema.parse(valid));
+    expect(raw.fullName).toBe("Ama Mensah");
+    expect(raw.gender).toBe("Female");
+    expect(raw.regionGroup).toBe("Ablekuma");
+    expect(raw.ageGroup).toBe("18–25 years");
+    expect(raw.departmentUnit).toBe("Member");
+    expect(raw.churchStatus).toBe("Adult");
+    expect(FIELD_KEYS.filter((key) => raw[key]).sort()).toEqual(["ageGroup", "churchStatus", "departmentUnit", "fullName", "gender", "regionGroup"].sort());
+  });
+});
