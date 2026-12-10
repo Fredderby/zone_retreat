@@ -11,7 +11,14 @@ import { StatCard } from "./stat-card";
 type DashboardData = { summary: any; charts: any; recentRegistrations: any[] };
 
 export function DashboardClient() {
-  const query = useQuery({ queryKey: queryKeys.dashboard, queryFn: async () => { const r = await fetch("/api/dashboard"); if (!r.ok) throw new Error("Could not load dashboard"); return r.json() as Promise<DashboardData>; } });
+  const query = useQuery({
+    queryKey: queryKeys.dashboard,
+    queryFn: async () => { const r = await fetch("/api/dashboard"); if (!r.ok) throw new Error("Could not load dashboard"); return r.json() as Promise<DashboardData>; },
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    placeholderData: (previousData) => previousData,
+  });
   const summary = query.data?.summary ?? { total: 0, verified: 0, pendingVerification: 0, male: 0, female: 0, fullAttendance: 0, partialAttendance: 0, withDependants: 0, dietaryRequirements: 0, accommodationRequests: 0, assistanceRequests: 0, percentages: {} };
   const charts = query.data?.charts ?? { byRegion: [], byGender: [], byAgeGroup: [], byCategory: [], byAssembly: [], attendanceSplit: [], dailyTrend: [] };
   const recent = query.data?.recentRegistrations ?? [];

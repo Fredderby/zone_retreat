@@ -39,7 +39,7 @@ export function EventRegistrationForm() {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "Could not create registration.");
       const registration = body as CreatedRegistration;
-      setCreated(registration); setForm(emptyForm); toast.success(`${registration.fullNameRaw} registered.`); await invalidateFor("edit", queryClient);
+      setCreated(registration); setForm(emptyForm); await invalidateFor("edit", queryClient);
     } catch (submitError) { const message = submitError instanceof Error ? submitError.message : "Could not create registration."; setError(message); toast.error(message); }
     finally { setSaving(false); }
   }

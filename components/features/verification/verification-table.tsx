@@ -47,7 +47,14 @@ export function VerificationTable({ compact = false, onToggleCompact }: { compac
 
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize), ...(search ? { q: search } : {}), ...(region ? { region } : {}), ...(verificationStatus ? { verificationStatus } : {}) });
   const queryString = params.toString();
-  const query = useQuery({ queryKey: [...queryKeys.verification, queryString], queryFn: async () => { const r = await fetch(`/api/verification?${queryString}`); if (!r.ok) throw new Error("Could not load verification"); return r.json(); } });
+  const query = useQuery({
+    queryKey: [...queryKeys.verification, queryString],
+    queryFn: async () => { const r = await fetch(`/api/verification?${queryString}`); if (!r.ok) throw new Error("Could not load verification"); return r.json(); },
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    placeholderData: (previousData) => previousData,
+  });
   const rows: VerificationRow[] = query.data?.rows ?? [];
   const summary: Summary = query.data?.summary ?? { total: 0, verified: 0, unverified: 0, percentage: 0 };
   const total = query.data?.total ?? 0;

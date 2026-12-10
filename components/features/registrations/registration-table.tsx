@@ -14,6 +14,7 @@ type FilterOptions = { regions: string[]; districts: string[]; assemblies: strin
 const REMOVED_FILTER_PARAMS = ["district", "assembly", "churchStatus"] as const;
 const CLEAR_FILTER_PARAMS = ["q", "gender", "ageGroup", "region", "verified", ...REMOVED_FILTER_PARAMS] as const;
 const PAGE_SIZE_OPTIONS = ["10", "20", "50", "100"];
+const LIVE_REFRESH_MS = 5000;
 
 const columns = [
   ["fullNameRaw", "Full name"],
@@ -100,6 +101,10 @@ export function RegistrationTable() {
   const query = useQuery({
     queryKey: [...queryKeys.registrations, queryString],
     queryFn: async () => { const r = await fetch(`/api/registrations?${queryString}`); if (!r.ok) throw new Error("Could not load registrations"); return r.json(); },
+    refetchInterval: LIVE_REFRESH_MS,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    placeholderData: (previousData) => previousData,
   });
   const options = useQuery({ queryKey: ["registration-filters"], queryFn: async () => { const r = await fetch("/api/registrations/filters"); return r.json() as Promise<FilterOptions>; } });
 
@@ -152,6 +157,7 @@ export function RegistrationTable() {
       <div className="premium-card p-4">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div><p className="text-sm font-semibold text-slate-950">Search &amp; refine</p><p className="mt-0.5 text-xs text-slate-500">Find any registration and narrow what you need.</p></div>
+          <div className="hidden items-center gap-1.5 text-xs font-semibold text-slate-500 sm:flex"><span className={`h-1.5 w-1.5 rounded-full bg-emerald-400 ${query.isFetching ? "animate-pulse" : ""}`} />{query.isFetching ? "Syncing…" : "Auto-updating · no reload needed"}</div>
           {activeFilterCount > 0 && <button type="button" onClick={clearFilters} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"><X className="h-3.5 w-3.5" />Clear {activeFilterCount} filter{activeFilterCount === 1 ? "" : "s"}</button>}
         </div>
         <div className="grid gap-3 lg:grid-cols-4">
