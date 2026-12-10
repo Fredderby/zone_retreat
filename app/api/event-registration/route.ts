@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { logAudit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
-import { eventRegistrationSchema, eventRegistrationToRaw, isEventPointRegistrationOpen } from "@/lib/event-registration";
+import { eventRegistrationSchema, eventRegistrationToRaw } from "@/lib/event-registration";
 import { buildRegistration } from "@/lib/import/commit";
 import { ForbiddenError, requirePermission } from "@/lib/rbac";
 import { safeLogError } from "@/lib/safe-error";
@@ -14,8 +14,6 @@ export async function POST(request: Request) {
     if (!parsed.success) return NextResponse.json({ error: "Invalid registration details", issues: parsed.error.issues }, { status: 400 });
 
     const now = new Date();
-    if (!isEventPointRegistrationOpen(now)) return NextResponse.json({ error: "Event registration opens on 20 December 2026." }, { status: 403 });
-
     const registration = buildRegistration(eventRegistrationToRaw(parsed.data), 0, "", actor.id);
     registration.source = "MANUAL";
     registration.importBatchId = null;

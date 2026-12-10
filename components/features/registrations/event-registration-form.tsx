@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, CalendarClock, CheckCircle2, ClipboardCheck, LoaderCircle, RotateCcw, Sparkles } from "lucide-react";
+import { BadgeCheck, CheckCircle2, ClipboardCheck, LoaderCircle, RotateCcw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
-import { EVENT_AGE_GROUPS, EVENT_CATEGORIES, EVENT_GENDERS, EVENT_GROUPS, EVENT_ROLE_STATUSES, eventRegistrationSchema, isEventPointRegistrationOpen, type EventRegistrationInput } from "@/lib/event-registration";
+import { EVENT_AGE_GROUPS, EVENT_CATEGORIES, EVENT_GENDERS, EVENT_GROUPS, EVENT_ROLE_STATUSES, eventRegistrationSchema, type EventRegistrationInput } from "@/lib/event-registration";
 import { invalidateFor } from "@/lib/query/keys";
 
 type FormState = { fullName: string; contact: string; gender: string; group: string; ageGroup: string; roleStatus: string; category: string };
@@ -42,14 +42,10 @@ export function EventRegistrationForm() {
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState<CreatedRegistration | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [eventPointRegistrationOpen, setEventPointRegistrationOpen] = useState(false);
-
-  useEffect(() => { setEventPointRegistrationOpen(isEventPointRegistrationOpen(new Date())); }, []);
   function setField(key: keyof FormState, value: string) { setForm((current) => ({ ...current, [key]: value })); setError(null); }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!eventPointRegistrationOpen) return;
     setError(null);
     const parsed = eventRegistrationSchema.safeParse({ ...form, attendeeOnSite });
     if (!parsed.success) { const message = parsed.error.issues[0]?.message ?? "Complete every field."; setError(message); toast.error(message); return; }
@@ -65,11 +61,11 @@ export function EventRegistrationForm() {
     finally { setSaving(false); }
   }
 
-  const pageHeader = <PageHeader eyebrow="Event point" title="Quick registration" description="Capture only what's needed at the event. Simple fields, one-tap verification, clean check-in output." meta={<><span>Attendee registration</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Opens 20 December 2026</span></>} />;
+  const pageHeader = <PageHeader eyebrow="Event point" title="Quick registration" description="Capture only what's needed at the event. Simple fields, one-tap verification, clean check-in output." meta={<><span>Attendee registration</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Register in advance or on-site</span></>} />;
 
   return <div className="mx-auto max-w-4xl space-y-5 px-1 py-2">
     {pageHeader}
-    {eventPointRegistrationOpen ? <form onSubmit={submit} noValidate className="premium-card relative overflow-hidden p-5 sm:p-7">
+    <form onSubmit={submit} noValidate className="premium-card relative overflow-hidden p-5 sm:p-7">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-400 via-blue-600 to-cyan-400" />
       <div className="mb-6 flex items-start justify-between gap-4"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-[0_12px_30px_-14px_rgba(37,99,235,.55)]"><ClipboardCheck className="h-5 w-5" /></span><div><h2 className="text-lg font-bold tracking-[-0.02em] text-slate-950">Attendee details</h2><p className="mt-1 text-xs leading-5 text-slate-500">Complete all seven fields. No pre-registration information is required.</p></div></div><Sparkles className="hidden h-5 w-5 text-sky-500 sm:block" /></div>
       <AttendeeOnSiteToggle checked={attendeeOnSite} onChange={setAttendeeOnSite} />
@@ -84,7 +80,7 @@ export function EventRegistrationForm() {
       </div>
       {error && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       <div className="mt-6 flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs leading-5 text-slate-500">Required fields: Full Name, Contact Number, Gender, Group, Age Group, Role status, Category.</p><div className="flex flex-col gap-2 sm:flex-row sm:justify-end"><button type="button" onClick={() => { setForm(emptyForm); setAttendeeOnSite(false); setError(null); }} disabled={saving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"><RotateCcw className="h-4 w-4" />Clear</button><button type="submit" disabled={saving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 px-5 py-2.5 text-sm font-bold text-white shadow-[0_14px_32px_-14px_rgba(37,99,235,.55)] transition hover:brightness-105 disabled:opacity-60">{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}Register attendee</button></div></div>
-    </form> : <section className="premium-card relative overflow-hidden p-6 text-center sm:p-8"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-50 text-sky-600"><CalendarClock className="h-7 w-7" /></div><h2 className="mt-4 text-xl font-bold tracking-[-0.02em] text-slate-950">Event registration opens 20 December 2026</h2><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-500">Attendee registration will open automatically on 20 December. On event day, use <strong>Attendee on-site</strong> to verify in-person attendees immediately, or leave it off for normal verification.</p></section>}
+    </form>
     {created && <div className="premium-card border-green-200 bg-green-50/50 p-4"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><CheckCircle2 className="h-5 w-5 text-green-700" /><div><p className="text-sm font-bold text-green-950">{created.verificationStatus === "VERIFIED" ? "Registration created & verified" : "Registration created successfully"}</p><p className="mt-0.5 text-xs text-green-700">{created.fullNameRaw} · Registration ID <span className="font-mono">{created.registrationCode}</span></p></div></div><Link href={`/registrations/${created.id}`} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-green-300 bg-white px-4 py-2 text-xs font-semibold text-green-800 hover:bg-green-50">View registration</Link></div></div>}
   </div>;
 }
