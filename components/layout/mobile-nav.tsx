@@ -11,7 +11,7 @@ export function MobileNav({ permissions, user }: { permissions: string[]; user: 
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger aria-label="Open navigation" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-white/60 text-[var(--foreground)] shadow-sm transition hover:bg-white lg:hidden"><Menu className="h-5 w-5" /></SheetTrigger>
+      <SheetTrigger aria-label="Open navigation" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border)] bg-white/60 text-[var(--foreground)] shadow-sm transition hover:bg-white lg:hidden"><Menu className="h-5 w-5" /></SheetTrigger>
       <SheetContent side="left" className="flex w-[288px] flex-col border-sidebar-border bg-sidebar p-0 text-sidebar-foreground">
         <div className="flex h-[76px] items-center gap-3 border-b border-sidebar-border px-4">
           <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-white p-1.5"><img src="/deeper-life-bible-church-logo.jpg" alt="Deeper Life Bible Church logo" className="h-full w-full object-contain" /></div>
