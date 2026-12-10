@@ -15,8 +15,8 @@ import { registrationEditSchema, type RegistrationEditInput } from "@/lib/valida
 const labels: Record<FieldKey, string> = {
   timestamp: "Timestamp", email: "Email Address", fullName: "Full Name", gender: "Gender", ageGroup: "Age Group",
   contactNumber: "Contact Number", whatsappNumber: "WhatsApp Number (if different)", residentialArea: "Residential Area/Town",
-  localAssembly: "Local Assembly", district: "District", regionGroup: "Region/Group", departmentUnit: "Role in the Church / Department",
-  churchStatus: "Category / Status", intention: "Do you intend to participate in the December 2026 Retreat?", attendanceMode: "Will you be attending the entire retreat?",
+  localAssembly: "Local Assembly", district: "District", regionGroup: "Region/Group", departmentUnit: "Role status",
+  churchStatus: "Category", intention: "Do you intend to participate in the December 2026 Retreat?", attendanceMode: "Will you be attending the entire retreat?",
   partialAttendanceDays: "If partially indicate the days you intend to attend", hasDependants: "Are you registering any dependants or children alongside you?",
   dependantsCount: "If yes indicate the number of dependants/children", allergies: "Do you have any food allergies or ingredients you cannot consume?",
   allergensSpecified: "If yes please specify your food allergies or ingredients", avoidances: "Are there any particular foods or ingredients that should be avoided when preparing your meals?",
