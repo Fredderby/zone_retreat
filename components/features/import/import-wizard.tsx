@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileSpreadsheet, LoaderCircle, UploadCloud } from "lucide-react";
+import { CheckCircle2, Columns3, Copy, FileSpreadsheet, GitCompareArrows, LoaderCircle, Sparkles, UploadCloud, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
+import { StatCard } from "@/components/features/dashboard/stat-card";
 import { invalidateFor } from "@/lib/query/keys";
 import { PreviewTable } from "./preview-table";
 
@@ -136,18 +137,18 @@ export function ImportWizard() {
 
           {step === 3 && (
             <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-lg border border-slate-200 p-4"><p className="text-2xl font-semibold">25</p><p className="text-sm text-slate-500">mapped columns</p></div>
-              <div className="rounded-lg border border-green-200 bg-green-50 p-4"><p className="text-2xl font-semibold">{preview.validationCounts.validRows}</p><p className="text-sm text-green-700">valid rows</p></div>
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4"><p className="text-2xl font-semibold">{preview.validationCounts.invalidRows}</p><p className="text-sm text-amber-700">invalid rows</p></div>
+              <StatCard title="Mapped columns" value={25} icon={Columns3} hint="Registration fields" />
+              <StatCard title="Valid rows" value={preview.validationCounts.validRows} icon={CheckCircle2} percentage={preview.totalRows ? Math.round((preview.validationCounts.validRows / preview.totalRows) * 1000) / 10 : 0} hint="Ready to import" />
+              <StatCard title="Invalid rows" value={preview.validationCounts.invalidRows} icon={XCircle} percentage={preview.totalRows ? Math.round((preview.validationCounts.invalidRows / preview.totalRows) * 1000) / 10 : 0} hint="Needs correction" />
               {preview.validationErrors.slice(0, 12).map((v) => <div key={v.index} className="rounded-lg border border-red-200 p-3 text-xs text-red-700 sm:col-span-3">Row {v.index}: {v.errors.join(" ")}</div>)}
             </div>
           )}
 
           {step === 4 && (
             <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-lg bg-slate-50 p-4"><p className="text-2xl font-semibold">{duplicates?.exactDuplicates ?? "—"}</p><p className="text-sm text-slate-500">exact duplicates</p></div>
-              <div className="rounded-lg bg-amber-50 p-4"><p className="text-2xl font-semibold">{duplicates?.possibleDuplicates ?? "—"}</p><p className="text-sm text-amber-700">possible duplicates</p></div>
-              <div className="rounded-lg bg-green-50 p-4"><p className="text-2xl font-semibold">{preview.totalRows - (duplicates?.exactDuplicates ?? 0) - (duplicates?.possibleDuplicates ?? 0) - preview.validationCounts.invalidRows}</p><p className="text-sm text-green-700">likely new</p></div>
+              <StatCard title="Exact duplicates" value={duplicates?.exactDuplicates ?? 0} icon={Copy} percentage={preview.totalRows ? Math.round((((duplicates?.exactDuplicates ?? 0) / preview.totalRows) * 1000) / 10) : 0} hint="Skipped on import" loading={!duplicates} />
+              <StatCard title="Possible duplicates" value={duplicates?.possibleDuplicates ?? 0} icon={GitCompareArrows} percentage={preview.totalRows ? Math.round((((duplicates?.possibleDuplicates ?? 0) / preview.totalRows) * 1000) / 10) : 0} hint="Held for review" loading={!duplicates} />
+              <StatCard title="Likely new" value={preview.totalRows - (duplicates?.exactDuplicates ?? 0) - (duplicates?.possibleDuplicates ?? 0) - preview.validationCounts.invalidRows} icon={Sparkles} percentage={preview.totalRows ? Math.round((((preview.totalRows - (duplicates?.exactDuplicates ?? 0) - (duplicates?.possibleDuplicates ?? 0) - preview.validationCounts.invalidRows) / preview.totalRows) * 1000) / 10) : 0} hint="Ready to insert" loading={!duplicates} />
             </div>
           )}
 
@@ -175,13 +176,15 @@ export function ImportWizard() {
         <div className="premium-card p-8 text-center">
           <CheckCircle2 className="mx-auto h-12 w-12 text-green-600" />
           <h2 className="mt-4 text-xl font-semibold">Import complete</h2>
-          <div className="mx-auto mt-6 grid max-w-3xl gap-3 sm:grid-cols-3">
-            {[
-              ["Total rows", result.totalRows], ["Imported", result.imported], ["Exact duplicates", result.exactDuplicates],
-              ["Possible duplicates", result.possibleDuplicates], ["Invalid", result.invalid], ["Administrator", result.administrator],
-            ].map(([label, value]) => <div key={String(label)} className="rounded-lg border border-slate-200 p-4"><p className="text-xs uppercase tracking-wide text-slate-500">{label}</p><p className="mt-1 font-semibold text-slate-900">{value}</p></div>)}
+          <div className="mx-auto mt-6 grid max-w-5xl gap-3 text-left sm:grid-cols-2 lg:grid-cols-3">
+            <StatCard title="Total rows" value={result.totalRows} icon={FileSpreadsheet} hint="Rows processed" />
+            <StatCard title="Imported" value={result.imported} icon={CheckCircle2} percentage={result.totalRows ? Math.round((result.imported / result.totalRows) * 1000) / 10 : 0} hint="Inserted registrations" />
+            <StatCard title="Exact duplicates" value={result.exactDuplicates} icon={Copy} percentage={result.totalRows ? Math.round((result.exactDuplicates / result.totalRows) * 1000) / 10 : 0} hint="Skipped" />
+            <StatCard title="Possible duplicates" value={result.possibleDuplicates} icon={GitCompareArrows} percentage={result.totalRows ? Math.round((result.possibleDuplicates / result.totalRows) * 1000) / 10 : 0} hint="Held for review" />
+            <StatCard title="Invalid" value={result.invalid} icon={XCircle} percentage={result.totalRows ? Math.round((result.invalid / result.totalRows) * 1000) / 10 : 0} hint="Rejected rows" />
+            <StatCard title="Administrator" value={0} displayValue={result.administrator} icon={CheckCircle2} hint={new Date(result.importedAt).toLocaleString()} />
           </div>
-          <p className="mt-4 text-sm text-slate-500">{new Date(result.importedAt).toLocaleString()}</p>
+          <p className="sr-only">{new Date(result.importedAt).toLocaleString()}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             {result.invalid > 0 && <a href={`/api/import/${result.batchId}/report`} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Download error report</a>}
             {result.possibleDuplicates > 0 && <a href="/import/review" className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm">Review possible duplicates</a>}

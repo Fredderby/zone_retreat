@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronsLeft, ChevronsRight, ChevronLeft, ChevronRight, Eye, LoaderCircle, Search, X } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, ChevronLeft, ChevronRight, Eye, LoaderCircle, RefreshCw, ScrollText, Search, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { StatCard } from "@/components/features/dashboard/stat-card";
 import { queryKeys } from "@/lib/query/keys";
 
 type AuditRow = { id: string; user: string; action: string; entityType: string; entityId: string | null; createdAt: string; details: unknown; ip: string | null };
@@ -199,9 +200,9 @@ export function AuditTable() {
       <PageHeader eyebrow="Accountability" title="Audit log" description="Login, registration, verification, import, duplicate, backup, restore, user and permission activity — presented in plain readable text." meta={<><span>{total.toLocaleString()} recorded events</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Newest first</span></>} />
 
       <section className="grid gap-3 sm:grid-cols-3" aria-label="Audit summary">
-        <div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">Recorded events</p><p className="mt-2 text-2xl font-bold tracking-[-0.03em] text-slate-950">{total.toLocaleString()}</p><p className="mt-1 text-xs text-slate-500">Across the current filters</p></div>
-        <div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">Result window</p><p className="mt-2 text-2xl font-bold tracking-[-0.03em] text-slate-950">{shownFrom}–{shownTo}</p><p className="mt-1 text-xs text-slate-500">Page {page} of {pageCount}</p></div>
-        <div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">Live sync</p><p className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-800"><span className={`h-2 w-2 rounded-full bg-emerald-500 ${query.isFetching ? "animate-pulse" : ""}`} />{query.isFetching ? "Syncing…" : "Auto-updating · no reload needed"}</p><p className="mt-1 text-xs text-slate-500">New activity appears without interrupting you</p></div>
+        <StatCard title="Recorded events" value={total} icon={ScrollText} hint="Across the current filters" loading={query.isLoading} />
+        <StatCard title="Result window" value={shownTo - shownFrom + (total ? 1 : 0)} displayValue={`${shownFrom}–${shownTo}`} icon={ScrollText} hint={`Page ${page} of ${pageCount}`} loading={query.isLoading} />
+        <StatCard title="Live sync" value={query.isFetching ? 1 : 100} icon={RefreshCw} percentage={query.isFetching ? 100 : 100} hint={query.isFetching ? "Syncing…" : "Auto-updating · no reload needed"} loading={query.isLoading} />
       </section>
 
       <div className="premium-card p-4">

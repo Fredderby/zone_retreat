@@ -5,8 +5,9 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query/keys";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, LoaderCircle, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, BookUser, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, LoaderCircle, Search, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { StatCard } from "@/components/features/dashboard/stat-card";
 
 type RegistrationRow = { [key: string]: string | number | boolean | null };
 type FilterOptions = { regions: string[]; districts: string[]; assemblies: string[]; ageGroups: string[]; churchStatuses: string[] };
@@ -149,9 +150,9 @@ export function RegistrationTable() {
       />
 
       <section className="grid gap-3 sm:grid-cols-3" aria-label="Registration view summary">
-        <div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">Matching registrations</p><p className="mt-2 text-2xl font-bold tracking-[-0.03em] text-slate-950">{total.toLocaleString()}</p><p className="mt-1 text-xs text-slate-500">Across all pages</p></div>
-        <div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">On this page</p><p className="mt-2 text-2xl font-bold tracking-[-0.03em] text-slate-950">{rows.length}</p><p className="mt-1 text-xs text-slate-500">{verifiedOnPage} verified shown</p></div>
-        <div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">Result window</p><p className="mt-2 text-2xl font-bold tracking-[-0.03em] text-slate-950">{shownFrom}–{shownTo}</p><p className="mt-1 text-xs text-slate-500">Page {page} of {pageCount}</p></div>
+        <StatCard title="Matching registrations" value={total} icon={BookUser} hint="Across all pages" loading={query.isLoading} />
+        <StatCard title="On this page" value={rows.length} icon={BookUser} hint={`${verifiedOnPage} verified shown`} loading={query.isLoading} />
+        <StatCard title="Result window" value={rows.length} displayValue={`${shownFrom}–${shownTo}`} icon={BookUser} hint={`Page ${page} of ${pageCount}`} loading={query.isLoading} />
       </section>
 
       <div className="premium-card p-4">

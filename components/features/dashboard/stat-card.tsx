@@ -18,8 +18,14 @@ const CONFIG: Record<string, MetricConfig> = {
   partial: { iconClass: "bg-gradient-to-br from-amber-500 to-orange-600 shadow-amber-500/35", iconTone: "text-white", glowClass: "from-amber-400/20", barClass: "bg-gradient-to-r from-amber-400 to-orange-600", pillClass: "bg-amber-50 text-amber-700 border-amber-200/80" },
   dependants: { iconClass: "bg-gradient-to-br from-violet-500 to-purple-600 shadow-violet-500/35", iconTone: "text-white", glowClass: "from-violet-400/20", barClass: "bg-gradient-to-r from-violet-400 to-purple-600", pillClass: "bg-violet-50 text-violet-700 border-violet-200/70" },
   dietary: { iconClass: "bg-gradient-to-br from-red-500 to-rose-600 shadow-red-500/35", iconTone: "text-white", glowClass: "from-red-400/20", barClass: "bg-gradient-to-r from-red-400 to-rose-600", pillClass: "bg-red-50 text-red-700 border-red-200/70" },
-  accommodation: { iconClass: "bg-gradient-to-br from-indigo-500 to-blue-600 shadow-indigo-500/35", iconTone: "text-white", glowClass: "from-indigo-400/20", barClass: "bg-gradient-to-r from-indigo-400 to-blue-600", pillClass: "bg-indigo-50 text-indigo-700 border-indigo-200/70" },
+          accommodation: { iconClass: "bg-gradient-to-br from-indigo-500 to-blue-600 shadow-indigo-500/35", iconTone: "text-white", glowClass: "from-indigo-400/20", barClass: "bg-gradient-to-r from-indigo-400 to-blue-600", pillClass: "bg-indigo-50 text-indigo-700 border-indigo-200/70" },
   assistance: { iconClass: "bg-gradient-to-br from-fuchsia-500 to-purple-600 shadow-fuchsia-500/35", iconTone: "text-white", glowClass: "from-fuchsia-400/20", barClass: "bg-gradient-to-r from-fuchsia-400 to-purple-600", pillClass: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200/70" },
+  records: { iconClass: "bg-gradient-to-br from-cyan-500 to-sky-600 shadow-cyan-500/35", iconTone: "text-white", glowClass: "from-cyan-400/20", barClass: "bg-gradient-to-r from-cyan-400 to-sky-600", pillClass: "bg-cyan-50 text-cyan-700 border-cyan-200/70" },
+  page: { iconClass: "bg-gradient-to-br from-violet-500 to-purple-600 shadow-violet-500/35", iconTone: "text-white", glowClass: "from-violet-400/20", barClass: "bg-gradient-to-r from-violet-400 to-purple-600", pillClass: "bg-violet-50 text-violet-700 border-violet-200/70" },
+  sync: { iconClass: "bg-gradient-to-br from-emerald-500 to-teal-600 shadow-emerald-500/35", iconTone: "text-white", glowClass: "from-emerald-400/20", barClass: "bg-gradient-to-r from-emerald-400 to-teal-600", pillClass: "bg-emerald-50 text-emerald-700 border-emerald-200/70" },
+  valid: { iconClass: "bg-gradient-to-br from-emerald-500 to-teal-600 shadow-emerald-500/35", iconTone: "text-white", glowClass: "from-emerald-400/20", barClass: "bg-gradient-to-r from-emerald-400 to-teal-600", pillClass: "bg-emerald-50 text-emerald-700 border-emerald-200/70" },
+  invalid: { iconClass: "bg-gradient-to-br from-red-500 to-rose-600 shadow-red-500/35", iconTone: "text-white", glowClass: "from-red-400/20", barClass: "bg-gradient-to-r from-red-400 to-rose-600", pillClass: "bg-red-50 text-red-700 border-red-200/70" },
+  likelynew: { iconClass: "bg-gradient-to-br from-emerald-500 to-cyan-600 shadow-emerald-500/35", iconTone: "text-white", glowClass: "from-emerald-400/20", barClass: "bg-gradient-to-r from-emerald-400 to-cyan-600", pillClass: "bg-emerald-50 text-emerald-700 border-emerald-200/70" },
 };
 
 function getConfig(title: string): MetricConfig {
@@ -34,10 +40,18 @@ function getConfig(title: string): MetricConfig {
   if (key.includes("dietary")) return CONFIG.dietary;
   if (key.includes("accommodation")) return CONFIG.accommodation;
   if (key.includes("assistance")) return CONFIG.assistance;
+  if (key.includes("resultwindow") || key.includes("pageof") || key.includes("onthispage")) return CONFIG.page;
+  if (key.includes("livesync") || key.includes("sync")) return CONFIG.sync;
+  if (key.includes("validrows") || key.includes("valid")) return CONFIG.valid;
+  if (key.includes("invalid")) return CONFIG.invalid;
+  if (key.includes("likelynew") || key.includes("imported")) return CONFIG.likelynew;
+  if (key.includes("administrator")) return CONFIG.verified;
+  if (key.includes("columns") || key.includes("mapped")) return CONFIG.total;
+  if (key.includes("recorded") || key.includes("matching") || key.includes("total")) return CONFIG.records;
   return CONFIG.total;
 }
 
-export function StatCard({ title, value, icon: Icon, percentage, hint, loading = false }: { title: string; value: number; icon: LucideIcon; percentage?: number; hint?: string; loading?: boolean }) {
+export function StatCard({ title, value, displayValue, icon: Icon, percentage, hint, loading = false }: { title: string; value: number; displayValue?: string; icon: LucideIcon; percentage?: number; hint?: string; loading?: boolean }) {
   const config = getConfig(title);
   const pct = percentage === undefined ? undefined : Math.max(0, Math.min(100, percentage));
 
@@ -61,7 +75,7 @@ export function StatCard({ title, value, icon: Icon, percentage, hint, loading =
           </span>
         </div>
 
-        <p className="text-[2.55rem] font-black leading-none tracking-[-0.045em] text-slate-950 [font-variant-numeric:tabular-nums] transition-colors duration-300 group-hover:text-sky-950" aria-label={`${value.toLocaleString()} ${title}`}>{value.toLocaleString()}</p>
+        <p className="text-[2.55rem] font-black leading-none tracking-[-0.045em] text-slate-950 [font-variant-numeric:tabular-nums] transition-colors duration-300 group-hover:text-sky-950" aria-label={`${displayValue ?? value.toLocaleString()} ${title}`}>{displayValue ?? value.toLocaleString()}</p>
 
         <div className="mt-5">
           <div className="mb-2 flex items-center justify-between gap-2 text-[11px]"><span className="font-semibold text-slate-500">{hint ?? "Live from registration records"}</span>{pct !== undefined && <strong className="font-bold tabular-nums text-slate-700">{pct}%</strong>}</div>

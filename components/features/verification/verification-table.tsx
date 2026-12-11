@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, CheckCircle2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock3, LoaderCircle, RotateCcw, Search, TabletSmartphone, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
+import { StatCard } from "@/components/features/dashboard/stat-card";
 import { invalidateFor, queryKeys } from "@/lib/query/keys";
 
 export type VerificationRow = {
@@ -85,7 +86,12 @@ export function VerificationTable({ compact = false, onToggleCompact }: { compac
   return (
     <div className={`mx-auto max-w-[1500px] space-y-4 px-1 py-2 ${compact ? "compact-verification" : ""}`}>
       <PageHeader eyebrow="Entrance operations" title="Verification" description="Confirm physical attendance with officer identity and an auditable timestamp. Every participant is counted once." actions={onToggleCompact ? <button type="button" onClick={onToggleCompact} className="header-action-secondary"><TabletSmartphone className="h-4 w-4" />{compact ? "Exit compact mode" : "Compact mode"}</button> : undefined} meta={<><span>{summary.total.toLocaleString()} registered</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>{summary.verified.toLocaleString()} verified</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>{summary.percentage}% complete</span></>} />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><div className="premium-card p-4"><p className="flex items-center gap-2 text-xs font-semibold uppercase text-slate-500"><Users className="h-4 w-4" />Total registered</p><p className="mt-2 text-2xl font-semibold">{summary.total}</p></div><div className="premium-card p-4"><p className="flex items-center gap-2 text-xs font-semibold uppercase text-green-700"><CheckCircle2 className="h-4 w-4" />Verified</p><p className="mt-2 text-2xl font-semibold">{summary.verified}</p></div><div className="premium-card p-4"><p className="flex items-center gap-2 text-xs font-semibold uppercase text-amber-700"><Clock3 className="h-4 w-4" />Not yet verified</p><p className="mt-2 text-2xl font-semibold">{summary.unverified}</p></div><div className="premium-card p-4"><p className="flex items-center gap-2 text-xs font-semibold uppercase text-blue-700"><BadgeCheck className="h-4 w-4" />Verification %</p><p className="mt-2 text-2xl font-semibold">{summary.percentage}%</p></div></div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard title="Total registered" value={summary.total} icon={Users} hint="Live registrations" loading={query.isLoading} />
+        <StatCard title="Verified" value={summary.verified} icon={CheckCircle2} percentage={summary.total ? Math.round((summary.verified / summary.total) * 1000) / 10 : 0} hint="Of all participants" loading={query.isLoading} />
+        <StatCard title="Not yet verified" value={summary.unverified} icon={Clock3} percentage={summary.total ? Math.round((summary.unverified / summary.total) * 1000) / 10 : 0} hint="Awaiting check-in" loading={query.isLoading} />
+        <StatCard title="Verification %" value={summary.percentage} icon={BadgeCheck} percentage={summary.percentage} hint="Completion rate" loading={query.isLoading} />
+      </div>
 
       <div className="premium-card p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
