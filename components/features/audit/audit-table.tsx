@@ -19,6 +19,8 @@ const ACTION_LABELS: Record<string, string> = {
   REGISTRATION_UPDATE: "Registration updated",
   REGISTRATION_CREATED: "Registration created",
   VERIFICATION: "Verification recorded",
+  VERIFICATION_LOCKED: "Verification locked",
+  VERIFICATION_UNLOCKED: "Verification unlocked",
   VERIFICATION_REVERSED: "Verification reversed",
   VERIFICATION_REVERSAL: "Verification reversed",
   DUPLICATE_REVIEW_KEPT: "Duplicate kept",

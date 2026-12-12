@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { Prisma, VerificationStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { ForbiddenError, requirePermission } from "@/lib/rbac";
+import { isVerificationLocked } from "@/lib/verification-lock";
 
 export async function GET(request: Request) {
   try {
@@ -44,7 +45,9 @@ export async function GET(request: Request) {
 
     // Summary intentionally reflects the whole event, not just filtered rows.
     const totalRegistered = await prisma.registration.count();
+    const verificationLocked = await isVerificationLocked();
     return NextResponse.json({
+      verificationLocked,
       summary: { total: totalRegistered, verified, unverified: totalRegistered - verified, percentage: totalRegistered ? Math.round((verified / totalRegistered) * 1000) / 10 : 0 },
       total, page, pageSize,
       rows: rows.map((r) => ({ ...r, verifiedBy: r.verifiedById ? verifierMap.get(r.verifiedById) ?? "Unknown officer" : null, verifiedAt: r.verifiedAt?.toISOString() ?? null, createdAt: r.createdAt.toISOString() })),

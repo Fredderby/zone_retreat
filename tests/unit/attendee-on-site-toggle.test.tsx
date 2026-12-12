@@ -26,4 +26,16 @@ describe("AttendeeOnSiteToggle", () => {
     fireEvent.click(toggle);
     expect(onChange).toHaveBeenCalledWith(true);
   });
+
+  it("is disabled and locked by the Super Admin when verification is locked", () => {
+    const onChange = vi.fn();
+    render(<AttendeeOnSiteToggle checked onChange={onChange} locked />);
+    const toggle = screen.getByRole("switch", { name: "Attendee on-site" }) as HTMLButtonElement;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText("Locked")).toBeTruthy();
+    expect(screen.getByText("Verification locked by Super Admin — registrations stay pending")).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

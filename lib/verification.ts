@@ -1,6 +1,8 @@
 import { prisma } from "./db";
+import { assertVerificationUnlocked } from "./verification-lock";
 
 export async function markVerified(id: string, actorId: string): Promise<{ ok: boolean; reason?: string }> {
+  await assertVerificationUnlocked();
   const verifiedAt = new Date();
   return prisma.$transaction(async (tx) => {
     const claimed = await tx.registration.updateMany({
@@ -16,6 +18,7 @@ export async function markVerified(id: string, actorId: string): Promise<{ ok: b
 }
 
 export async function reverseVerification(id: string, reason: string, actorId: string): Promise<void> {
+  await assertVerificationUnlocked();
   const trimmed = reason.trim();
   if (trimmed.length < 5) throw new Error("A reversal reason of at least 5 characters is required.");
 

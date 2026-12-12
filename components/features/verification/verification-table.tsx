@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, CheckCircle2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock3, LoaderCircle, RotateCcw, Search, TabletSmartphone, Users, X } from "lucide-react";
+import { BadgeCheck, CheckCircle2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock3, LoaderCircle, Lock, RotateCcw, Search, TabletSmartphone, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/features/dashboard/stat-card";
@@ -56,6 +56,14 @@ export function VerificationTable({ compact = false, onToggleCompact }: { compac
     refetchOnReconnect: true,
     placeholderData: (previousData) => previousData,
   });
+  const lockQuery = useQuery({
+    queryKey: ["verification-lock"],
+    queryFn: async () => { const r = await fetch("/api/verification-lock"); if (!r.ok) throw new Error("Could not load verification lock"); return r.json() as Promise<{ locked: boolean; updatedByName?: string | null; updatedAt?: string | null }>; },
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+  });
+  const verificationLocked = Boolean(lockQuery.data?.locked ?? (query.data as { verificationLocked?: boolean } | undefined)?.verificationLocked);
   const rows: VerificationRow[] = query.data?.rows ?? [];
   const summary: Summary = query.data?.summary ?? { total: 0, verified: 0, unverified: 0, percentage: 0 };
   const total = query.data?.total ?? 0;
@@ -86,6 +94,7 @@ export function VerificationTable({ compact = false, onToggleCompact }: { compac
   return (
     <div className={`mx-auto max-w-[1500px] space-y-4 px-1 py-2 ${compact ? "compact-verification" : ""}`}>
       <PageHeader eyebrow="Entrance operations" title="Verification" description="Confirm physical attendance with officer identity and an auditable timestamp. Every participant is counted once." actions={onToggleCompact ? <button type="button" onClick={onToggleCompact} className="header-action-secondary"><TabletSmartphone className="h-4 w-4" />{compact ? "Exit compact mode" : "Compact mode"}</button> : undefined} meta={<><span>{summary.total.toLocaleString()} registered</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>{summary.verified.toLocaleString()} verified</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>{summary.percentage}% complete</span></>} />
+      {verificationLocked && <div role="status" className="relative overflow-hidden rounded-[1.25rem] border border-red-200 bg-gradient-to-r from-red-50 via-white to-sky-50 px-4 py-3.5 shadow-[0_14px_36px_-26px_rgba(15,31,51,.45)]"><div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-red-400 to-transparent" aria-hidden="true" /><div className="flex items-center gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-lg shadow-red-500/30" aria-hidden="true"><Lock className="h-5 w-5" /></span><div className="min-w-0"><p className="text-sm font-bold text-slate-950">Verification locked by Super Admin</p><p className="mt-0.5 text-xs leading-5 text-slate-500">Verify and Reverse are temporarily unavailable. Registrations can still be created and will remain pending until the Super Admin unlocks verification.{lockQuery.data?.updatedByName ? ` Last changed by ${lockQuery.data.updatedByName}.` : ""}</p></div></div></div>}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard title="Total registered" value={summary.total} icon={Users} hint="Live registrations" loading={query.isLoading} />
         <StatCard title="Verified" value={summary.verified} icon={CheckCircle2} percentage={summary.total ? Math.round((summary.verified / summary.total) * 1000) / 10 : 0} hint="Of all participants" loading={query.isLoading} />
@@ -126,7 +135,7 @@ export function VerificationTable({ compact = false, onToggleCompact }: { compac
               <td className="p-3"><span className={`status-pill ${verified ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{verified ? "Verified" : "Pending"}</span></td>
               <td className="p-3 whitespace-nowrap text-xs text-slate-500">{row.verifiedAt ? new Date(row.verifiedAt).toLocaleString() : "—"}</td>
               {!compact && <td className="p-3 text-xs">{cell(row.verifiedBy)}</td>}
-              <td className="p-3 text-right">{verified ? <button type="button" onClick={() => { setReversing(row); setReason(""); }} className={`inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-50 ${compact ? "min-h-10" : ""}`}><RotateCcw className="h-3.5 w-3.5" />Reverse</button> : <button type="button" onClick={() => setConfirming(row)} className={`inline-flex items-center justify-center rounded-lg bg-green-700 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-green-800 disabled:opacity-50 ${compact ? "min-h-12 min-w-36" : ""}`}>Verify</button>}</td>
+              <td className="p-3 text-right">{verificationLocked ? <button type="button" disabled aria-disabled="true" title="Verification is locked by the Super Admin" className={`inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 opacity-70 ${compact ? "min-h-10" : ""}`}><Lock className="h-3.5 w-3.5" />Locked</button> : verified ? <button type="button" onClick={() => { setReversing(row); setReason(""); }} className={`inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-50 ${compact ? "min-h-10" : ""}`}><RotateCcw className="h-3.5 w-3.5" />Reverse</button> : <button type="button" onClick={() => setConfirming(row)} className={`inline-flex items-center justify-center rounded-lg bg-green-700 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-green-800 disabled:opacity-50 ${compact ? "min-h-12 min-w-36" : ""}`}>Verify</button>}</td>
             </tr>; })}
           </tbody>
         </table>
