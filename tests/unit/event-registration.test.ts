@@ -25,7 +25,7 @@ describe("event registration", () => {
   it("provides the exact event-point option lists", () => {
     expect(EVENT_GROUPS).toEqual(["Abeka-Lapaz", "Ablekuma", "Accra New Town", "Adabraka", "Dansoman", "Odorkor", "Laterbiokorshie", "Anyaa", "Burma Camp", "Labone"]);
     expect(EVENT_AGE_GROUPS).toEqual(["Below 12 years", "12–17 years", "18–25 years", "26–40 years", "41–60 years", "Above 60 years"]);
-    expect(EVENT_ROLE_STATUSES).toEqual(["Choristor", "Member", "Pastor", "House Fellowship Teacher", "Kitchen Support", "Administrative Support", "PA Support", "Leader", "Women Leader", "Women Coordinator", "Usher", "Children Ministry", "Welfare", "Youth Ministry", "Interpreter"]);
+    expect(EVENT_ROLE_STATUSES).toEqual(["Choristor", "Member", "Pastor", "House Fellowship Teacher", "Kitchen Support", "Administrative Support", "PA Support", "Leader", "Women Leader", "Women Coordinator", "Usher", "Children Ministry", "Welfare", "Youth Ministry", "Interpreter", "Non-Member"]);
     expect(EVENT_CATEGORIES).toEqual(["Adult", "Youth", "Children", "Campus", "YPF"]);
   });
 

@@ -39,6 +39,7 @@ export const EVENT_ROLE_STATUSES = [
   "Welfare",
   "Youth Ministry",
   "Interpreter",
+  "Non-Member",
 ] as const;
 
 export const EVENT_CATEGORIES = ["Adult", "Youth", "Children", "Campus", "YPF"] as const;
