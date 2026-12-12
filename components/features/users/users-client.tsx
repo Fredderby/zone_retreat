@@ -17,7 +17,7 @@ type UserRow = {
   createdAt: string;
 };
 
-const roles = ["SUPER_ADMIN", "ADMIN", "REGISTRATION_OFFICER", "CATERING_OFFICER", "VIEWER"];
+const roles = ["SUPER_ADMIN", "ADMIN", "REGISTRATION_OFFICER", "VERIFIER", "CATERING_OFFICER", "VIEWER"];
 
 export function UsersClient({ users: initial }: { users: UserRow[] }) {
   const [users, setUsers] = useState(initial);

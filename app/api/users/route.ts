@@ -9,7 +9,7 @@ const createSchema = z.object({
   name: z.string().trim().min(2),
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(12),
-  role: z.enum(["SUPER_ADMIN", "ADMIN", "REGISTRATION_OFFICER", "CATERING_OFFICER", "VIEWER"]),
+  role: z.enum(["SUPER_ADMIN", "ADMIN", "REGISTRATION_OFFICER", "VERIFIER", "CATERING_OFFICER", "VIEWER"]),
 });
 
 export async function GET() {

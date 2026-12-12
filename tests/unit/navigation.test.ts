@@ -16,6 +16,12 @@ describe("grouped navigation", () => {
     expect(visibleNavigationGroups([])).toEqual([]);
   });
 
+  it("shows verifiers only Dashboard, Members Info, Event registration and Verification", () => {
+    const verifier = visibleNavigationGroups(["dashboard:read", "registrations:read", "registrations:create", "verification:read", "verification:write"]);
+    expect(verifier.flatMap((group) => group.items).map((item) => item.name)).toEqual(["Dashboard", "Members Info", "Event registration", "Verification"]);
+    expect(verifier.flatMap((group) => group.items).map((item) => item.href)).toEqual(["/dashboard", "/registrations", "/event-registration", "/verification"]);
+  });
+
   it("selects the longest matching child route, never two active items", () => {
     expect(findActiveNavigation("/import/review", navGroups)?.item.name).toBe("Duplicate review");
     expect(findActiveNavigation("/import", navGroups)?.item.name).toBe("Import registrations");

@@ -6,7 +6,7 @@ import { ForbiddenError, requirePermission } from "@/lib/rbac";
 
 const updateSchema = z.object({
   name: z.string().trim().min(2).optional(),
-  role: z.enum(["SUPER_ADMIN", "ADMIN", "REGISTRATION_OFFICER", "CATERING_OFFICER", "VIEWER"]).optional(),
+  role: z.enum(["SUPER_ADMIN", "ADMIN", "REGISTRATION_OFFICER", "VERIFIER", "CATERING_OFFICER", "VIEWER"]).optional(),
   active: z.boolean().optional(),
 });
 

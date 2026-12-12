@@ -34,7 +34,7 @@ function genderTone(value: string): string {
   return "border border-slate-200 bg-slate-50 text-slate-600";
 }
 
-export function VerificationTable({ compact = false, onToggleCompact }: { compact?: boolean; onToggleCompact?: () => void }) {
+export function VerificationTable({ compact = false, canReverse = false, onToggleCompact }: { compact?: boolean; canReverse?: boolean; onToggleCompact?: () => void }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [region, setRegion] = useState("");
@@ -135,7 +135,7 @@ export function VerificationTable({ compact = false, onToggleCompact }: { compac
               <td className="p-3"><span className={`status-pill ${verified ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{verified ? "Verified" : "Pending"}</span></td>
               <td className="p-3 whitespace-nowrap text-xs text-slate-500">{row.verifiedAt ? new Date(row.verifiedAt).toLocaleString() : "—"}</td>
               {!compact && <td className="p-3 text-xs">{cell(row.verifiedBy)}</td>}
-              <td className="p-3 text-right">{verificationLocked ? <button type="button" disabled aria-disabled="true" title="Verification is locked by the Super Admin" className={`inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 opacity-70 ${compact ? "min-h-10" : ""}`}><Lock className="h-3.5 w-3.5" />Locked</button> : verified ? <button type="button" onClick={() => { setReversing(row); setReason(""); }} className={`inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-50 ${compact ? "min-h-10" : ""}`}><RotateCcw className="h-3.5 w-3.5" />Reverse</button> : <button type="button" onClick={() => setConfirming(row)} className={`inline-flex items-center justify-center rounded-lg bg-green-700 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-green-800 disabled:opacity-50 ${compact ? "min-h-12 min-w-36" : ""}`}>Verify</button>}</td>
+              <td className="p-3 text-right">{verificationLocked ? <button type="button" disabled aria-disabled="true" title="Verification is locked by the Super Admin" className={`inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 opacity-70 ${compact ? "min-h-10" : ""}`}><Lock className="h-3.5 w-3.5" />Locked</button> : verified ? (canReverse ? <button type="button" onClick={() => { setReversing(row); setReason(""); }} className={`inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-50 ${compact ? "min-h-10" : ""}`}><RotateCcw className="h-3.5 w-3.5" />Reverse</button> : <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-4 w-4" />Verified</span>) : <button type="button" onClick={() => setConfirming(row)} className={`inline-flex items-center justify-center rounded-lg bg-green-700 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-green-800 disabled:opacity-50 ${compact ? "min-h-12 min-w-36" : ""}`}>Verify</button>}</td>
             </tr>; })}
           </tbody>
         </table>

@@ -62,6 +62,13 @@ export const PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     "verification:read",
     "verification:write",
   ],
+  VERIFIER: [
+    "dashboard:read",
+    "registrations:read",
+    "registrations:create",
+    "verification:read",
+    "verification:write",
+  ],
   CATERING_OFFICER: ["dashboard:read", "diet:read", "diet:export"],
   VIEWER: ["dashboard:read", "analytics:read"],
 };
