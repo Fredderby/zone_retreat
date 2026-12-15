@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@/generated/prisma/client";
 import { logAudit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
-import { headcountEntrySchema, parseHeadcountCategory, validateHeadcountMessage } from "@/lib/headcount";
+import { computeHeadcountPeaks, headcountEntrySchema, parseHeadcountCategory, validateHeadcountMessage } from "@/lib/headcount";
 import { ForbiddenError, requirePermission } from "@/lib/rbac";
 import { safeLogError } from "@/lib/safe-error";
 
@@ -18,15 +18,17 @@ export async function GET(request: Request) {
       ...(date ? { date } : {}),
       ...(q ? { OR: [{ message: { contains: q } }, { session: { contains: q } }, { strikingTestimony: { contains: q } }] } : {}),
     };
-    const [rows, totalsRows] = await Promise.all([
+    const [rows, categoryRows, allPeakRows] = await Promise.all([
       prisma.headcountEntry.findMany({ where, orderBy: [{ date: "asc" }, { dayLabel: "asc" }, { messageNumber: "asc" }, { createdAt: "asc" }] }),
       prisma.headcountEntry.findMany({ where: { category }, select: { maleCount: true, femaleCount: true, altarCallMale: true, altarCallFemale: true } }),
+      prisma.headcountEntry.findMany({ select: { category: true, date: true, session: true, message: true, dayLabel: true, messageNumber: true, maleCount: true, femaleCount: true } }),
     ]);
-    const totals = totalsRows.reduce(
+    const totals = categoryRows.reduce(
       (sum, row) => ({ male: sum.male + row.maleCount, female: sum.female + row.femaleCount, altarMale: sum.altarMale + row.altarCallMale, altarFemale: sum.altarFemale + row.altarCallFemale, entries: sum.entries + 1 }),
       { male: 0, female: 0, altarMale: 0, altarFemale: 0, entries: 0 },
     );
-    return NextResponse.json({ category, date: date || null, q: q || null, rows, totals });
+    const peaks = computeHeadcountPeaks(allPeakRows);
+    return NextResponse.json({ category, date: date || null, q: q || null, rows, totals, peaks });
   } catch (error) {
     if (error instanceof ForbiddenError) return NextResponse.json({ error: error.message }, { status: 403 });
     console.error("HEADCOUNT_LIST_FAILED", safeLogError(error));

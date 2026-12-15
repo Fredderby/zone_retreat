@@ -36,3 +36,28 @@ export function parseHeadcountCategory(value: string | null | undefined): Headco
 export function headcountLabel(category: HeadcountCategory): string {
   return HEADCOUNT_CATEGORIES.find((entry) => entry.key === category)?.singular ?? "Adult";
 }
+
+export type HeadcountPeakRow = {
+  category: HeadcountCategory;
+  date: string;
+  session: string;
+  message: string;
+  dayLabel: string;
+  messageNumber: string;
+  maleCount: number;
+  femaleCount: number;
+};
+export type HeadcountPeak = { total: number; male: number; female: number; date: string; session: string; message: string; dayLabel: string; messageNumber: string };
+export type HeadcountPeaks = Record<HeadcountCategory, HeadcountPeak | null>;
+
+export function computeHeadcountPeaks(rows: HeadcountPeakRow[]): HeadcountPeaks {
+  const peaks: HeadcountPeaks = { ADULT: null, YOUTH: null, CHILDREN: null, CAMPUS: null };
+  for (const row of rows) {
+    const total = row.maleCount + row.femaleCount;
+    const current = peaks[row.category];
+    if (!current || total > current.total) {
+      peaks[row.category] = { total, male: row.maleCount, female: row.femaleCount, date: row.date, session: row.session, message: row.message, dayLabel: row.dayLabel, messageNumber: row.messageNumber };
+    }
+  }
+  return peaks;
+}

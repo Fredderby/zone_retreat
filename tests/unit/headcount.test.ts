@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HEADCOUNT_CATEGORIES, HEADCOUNT_MESSAGES, findHeadcountMessage } from "../../lib/headcount-data";
-import { headcountEntrySchema, validateHeadcountMessage } from "../../lib/headcount";
+import { headcountEntrySchema, computeHeadcountPeaks, validateHeadcountMessage } from "../../lib/headcount";
 import { PERMISSIONS } from "../../lib/rbac";
 import { visibleNavigationGroups } from "../../components/layout/navigation";
 
@@ -59,6 +59,25 @@ describe("headcount entry validation", () => {
     expect(headcountEntrySchema.safeParse({ ...valid, maleCount: -1 }).success).toBe(false);
     expect(headcountEntrySchema.safeParse({ ...valid, femaleCount: 1.5 }).success).toBe(false);
     expect(headcountEntrySchema.safeParse({ ...valid, date: "25/12/2026" }).success).toBe(false);
+  });
+});
+
+describe("headcount peaks", () => {
+  it("picks the maximum male+female session total for each category independently", () => {
+    const base = { date: "2026-12-25", session: "Morning Message", message: "M", dayLabel: "Day 2", messageNumber: "Msg 2" };
+    const peaks = computeHeadcountPeaks([
+      { ...base, category: "ADULT", message: "A1", maleCount: 100, femaleCount: 120 },
+      { ...base, category: "ADULT", message: "A2", maleCount: 120, femaleCount: 135 },
+      { ...base, category: "ADULT", message: "A3", maleCount: 80, femaleCount: 90 },
+      { ...base, category: "YOUTH", message: "Y1", maleCount: 50, femaleCount: 60 },
+      { ...base, category: "YOUTH", message: "Y2", maleCount: 40, femaleCount: 80 },
+      { ...base, category: "CAMPUS", message: "C1", maleCount: 10, femaleCount: 20 },
+      { ...base, category: "CAMPUS", message: "C2", maleCount: 0, femaleCount: 0 },
+    ]);
+    expect(peaks.ADULT).toMatchObject({ total: 255, male: 120, female: 135, message: "A2" });
+    expect(peaks.YOUTH).toMatchObject({ total: 120, male: 40, female: 80, message: "Y2" });
+    expect(peaks.CHILDREN).toBeNull();
+    expect(peaks.CAMPUS).toMatchObject({ total: 30, male: 10, female: 20, message: "C1" });
   });
 });
 

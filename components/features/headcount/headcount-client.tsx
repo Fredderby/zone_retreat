@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, CalendarDays, CheckCircle2, ClipboardList, Flame, Hash, LoaderCircle, MessageSquare, Pencil, Search, Sparkles, Trash2, User, Users, X } from "lucide-react";
+import { BadgeCheck, BookUser, CalendarDays, CheckCircle2, ClipboardList, Flame, Hash, HeartHandshake, LoaderCircle, MessageSquare, Pencil, Search, Sparkles, Trash2, User, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/features/dashboard/stat-card";
@@ -15,6 +15,11 @@ type Entry = {
   maleCount: number; femaleCount: number; altarCallMale: number; altarCallFemale: number; strikingTestimony: string | null;
 };
 type Totals = { male: number; female: number; altarMale: number; altarFemale: number; entries: number };
+type Peak = { total: number; male: number; female: number; date: string; session: string; message: string; dayLabel: string; messageNumber: string };
+type Peaks = Record<HeadcountCategory, Peak | null>;
+
+const EMPTY_PEAKS: Peaks = { ADULT: null, YOUTH: null, CHILDREN: null, CAMPUS: null };
+const CATEGORY_ICONS: Record<HeadcountCategory, typeof User> = { ADULT: Users, YOUTH: User, CHILDREN: HeartHandshake, CAMPUS: BookUser };
 
 const emptyCounts = { male: "", female: "", altarMale: "", altarFemale: "" };
 
@@ -50,7 +55,7 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
 
   const query = useQuery({
     queryKey: ["headcount", queryString],
-    queryFn: async () => { const response = await fetch(`/api/headcount?${queryString}`); if (!response.ok) throw new Error("Could not load headcount"); return response.json() as Promise<{ rows: Entry[]; totals: Totals }>; },
+    queryFn: async () => { const response = await fetch(`/api/headcount?${queryString}`); if (!response.ok) throw new Error("Could not load headcount"); return response.json() as Promise<{ rows: Entry[]; totals: Totals; peaks: Peaks }>; },
     refetchInterval: 5000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
@@ -59,6 +64,7 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
 
   const rows = query.data?.rows ?? [];
   const totals: Totals = query.data?.totals ?? { male: 0, female: 0, altarMale: 0, altarFemale: 0, entries: 0 };
+  const peaks: Peaks = query.data?.peaks ?? EMPTY_PEAKS;
   const attendanceTotal = totals.male + totals.female;
   const altarTotal = totals.altarMale + totals.altarFemale;
 
@@ -151,10 +157,11 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard title={`${singular} Male`} value={totals.male} icon={User} percentage={attendanceTotal ? Math.round((totals.male / attendanceTotal) * 1000) / 10 : 0} hint="Attendance" loading={query.isLoading} />
-        <StatCard title={`${singular} Female`} value={totals.female} icon={Users} percentage={attendanceTotal ? Math.round((totals.female / attendanceTotal) * 1000) / 10 : 0} hint="Attendance" loading={query.isLoading} />
-        <StatCard title="Altar Call Total" value={altarTotal} icon={Flame} percentage={attendanceTotal ? Math.round((altarTotal / attendanceTotal) * 1000) / 10 : 0} hint="Of attendance" loading={query.isLoading} />
-        <StatCard title="Sessions recorded" value={totals.entries} icon={ClipboardList} hint={`of ${HEADCOUNT_MESSAGES[category].length} messages`} loading={query.isLoading} />
+        {HEADCOUNT_CATEGORIES.map((entry) => {
+          const peak = peaks[entry.key];
+          const Icon = CATEGORY_ICONS[entry.key];
+          return <StatCard key={entry.key} title={`Max ${entry.label}`} value={peak?.total ?? 0} icon={Icon} hint={peak ? `${peak.dayLabel} · ${peak.session} · ${peak.male}M / ${peak.female}F` : `No ${entry.label} entries yet`} loading={query.isLoading} />;
+        })}
       </div>
 
       <div role="tablist" aria-label="Headcount category" className="grid grid-cols-2 gap-2 rounded-[1.35rem] border border-[var(--border)] bg-white/70 p-2 shadow-sm backdrop-blur sm:grid-cols-4">
@@ -174,7 +181,7 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
           <div className="relative mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-center gap-3">
               <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.1rem] bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-[0_16px_34px_-14px_rgba(37,99,235,.55)]" aria-hidden="true"><ClipboardList className="h-6 w-6" /><span className="pointer-events-none absolute inset-x-2.5 top-2 h-px rounded-full bg-white/70" /></span>
-              <div><h2 className="text-lg font-black tracking-[-0.02em] text-slate-950">{editingId ? "Edit headcount entry" : `New ${singular} headcount`}</h2><p className="mt-1 text-xs leading-5 text-slate-500">Choose the message, confirm the date, then enter the counts for this session.</p></div>
+              <div><h2 className="text-lg font-black tracking-[-0.02em] text-slate-950">{editingId ? `Edit ${singular} Headcount` : `${singular} Headcount`}</h2><p className="mt-1 text-xs leading-5 text-slate-500">Choose the message, confirm the date, then enter the counts for this session.</p></div>
             </div>
             {editingId && <button type="button" onClick={resetForm} className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-slate-50"><X className="h-4 w-4" />Cancel edit</button>}
           </div>
@@ -217,7 +224,7 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
             <p className="text-xs leading-5 text-slate-500">One entry per message, per date. Edit an existing row if a count needs correction.</p>
             <div className="grid gap-2 sm:flex sm:justify-end">
               <button type="button" onClick={resetForm} disabled={saving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"><X className="h-4 w-4" />Clear</button>
-              <button type="submit" disabled={saving} className="relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-sky-600 via-blue-600 to-cyan-500 px-6 py-2.5 text-sm font-bold text-white shadow-[0_18px_38px_-16px_rgba(37,99,235,.6)] transition hover:brightness-105 active:translate-y-px disabled:opacity-60"><span className="pointer-events-none absolute inset-x-3 top-1 h-px rounded-full bg-white/50" aria-hidden="true" />{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}{editingId ? "Save changes" : "Record headcount"}</button>
+              <button type="submit" disabled={saving} className="relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-sky-600 via-blue-600 to-cyan-500 px-6 py-2.5 text-sm font-bold text-white shadow-[0_18px_38px_-16px_rgba(37,99,235,.6)] transition hover:brightness-105 active:translate-y-px disabled:opacity-60"><span className="pointer-events-none absolute inset-x-3 top-1 h-px rounded-full bg-white/50" aria-hidden="true" />{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}{editingId ? "Save changes" : "Record Headcount"}</button>
             </div>
           </div>
         </form>
@@ -226,7 +233,7 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
       )}
 
       <div className="premium-card p-4">
-        <div className="mb-3 flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-slate-950">{singular} entries</p><p className="mt-0.5 text-xs text-slate-500">{rows.length} shown · {totals.entries} recorded for {singular}</p></div><span className="hidden items-center gap-1.5 text-xs font-semibold text-slate-500 sm:flex"><span className={`h-1.5 w-1.5 rounded-full bg-emerald-400 ${query.isFetching ? "animate-pulse" : ""}`} />{query.isFetching ? "Syncing…" : "Auto-updating"}</span></div>
+        <div className="mb-3 flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-slate-950">{singular} Headcount entries</p><p className="mt-0.5 text-xs text-slate-500">{rows.length} shown · {totals.entries} recorded for {singular}</p></div><span className="hidden items-center gap-1.5 text-xs font-semibold text-slate-500 sm:flex"><span className={`h-1.5 w-1.5 rounded-full bg-emerald-400 ${query.isFetching ? "animate-pulse" : ""}`} />{query.isFetching ? "Syncing…" : "Auto-updating"}</span></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="relative"><span className="sr-only">Search headcount</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search message, session or testimony…" className="premium-input h-11 w-full pl-9 pr-3 text-sm" /></label>
           <label className="relative"><span className="sr-only">Filter by date</span><CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input type="date" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} className="premium-input h-11 w-full pl-9 pr-3 text-sm" /></label>
@@ -249,7 +256,7 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
             {canWrite && <th className="p-3 text-right" scope="col">Actions</th>}
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {!rows.length ? <tr><td colSpan={canWrite ? 11 : 10} className="table-empty">{query.isLoading ? <LoaderCircle className="mx-auto h-5 w-5 animate-spin" /> : query.isError ? "Headcount could not be loaded." : `No ${singular} headcount entries yet. Record the first message above.`}</td></tr> : rows.map((row) => (
+            {!rows.length ? <tr><td colSpan={canWrite ? 11 : 10} className="table-empty">{query.isLoading ? <LoaderCircle className="mx-auto h-5 w-5 animate-spin" /> : query.isError ? "Headcount could not be loaded." : `No ${singular} Headcount entries yet. Record the first message above.`}</td></tr> : rows.map((row) => (
               <tr key={row.id} className="hover:bg-slate-50">
                 <td className="whitespace-nowrap p-3 text-xs font-semibold text-slate-600">{row.date}</td>
                 <td className="whitespace-nowrap p-3"><span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700">{row.dayLabel}</span></td>

@@ -26,6 +26,10 @@ const CONFIG: Record<string, MetricConfig> = {
   valid: { iconClass: "bg-gradient-to-br from-emerald-500 to-teal-600 shadow-emerald-500/35", iconTone: "text-white", glowClass: "from-emerald-400/20", barClass: "bg-gradient-to-r from-emerald-400 to-teal-600", pillClass: "bg-emerald-50 text-emerald-700 border-emerald-200/70" },
   invalid: { iconClass: "bg-gradient-to-br from-red-500 to-rose-600 shadow-red-500/35", iconTone: "text-white", glowClass: "from-red-400/20", barClass: "bg-gradient-to-r from-red-400 to-rose-600", pillClass: "bg-red-50 text-red-700 border-red-200/70" },
   likelynew: { iconClass: "bg-gradient-to-br from-emerald-500 to-cyan-600 shadow-emerald-500/35", iconTone: "text-white", glowClass: "from-emerald-400/20", barClass: "bg-gradient-to-r from-emerald-400 to-cyan-600", pillClass: "bg-emerald-50 text-emerald-700 border-emerald-200/70" },
+  adult: { iconClass: "bg-gradient-to-br from-sky-500 to-blue-600 shadow-sky-500/35", iconTone: "text-white", glowClass: "from-sky-400/20", barClass: "bg-gradient-to-r from-sky-400 to-blue-600", pillClass: "bg-sky-50 text-sky-700 border-sky-200/70" },
+  youth: { iconClass: "bg-gradient-to-br from-emerald-500 to-teal-600 shadow-emerald-500/35", iconTone: "text-white", glowClass: "from-emerald-400/20", barClass: "bg-gradient-to-r from-emerald-400 to-teal-600", pillClass: "bg-emerald-50 text-emerald-700 border-emerald-200/70" },
+  children: { iconClass: "bg-gradient-to-br from-amber-500 to-orange-600 shadow-amber-500/35", iconTone: "text-white", glowClass: "from-amber-400/20", barClass: "bg-gradient-to-r from-amber-400 to-orange-600", pillClass: "bg-amber-50 text-amber-700 border-amber-200/80" },
+  campus: { iconClass: "bg-gradient-to-br from-violet-500 to-purple-600 shadow-violet-500/35", iconTone: "text-white", glowClass: "from-violet-400/20", barClass: "bg-gradient-to-r from-violet-400 to-purple-600", pillClass: "bg-violet-50 text-violet-700 border-violet-200/70" },
 };
 
 function getConfig(title: string): MetricConfig {
@@ -47,6 +51,10 @@ function getConfig(title: string): MetricConfig {
   if (key.includes("likelynew") || key.includes("imported")) return CONFIG.likelynew;
   if (key.includes("administrator")) return CONFIG.verified;
   if (key.includes("columns") || key.includes("mapped")) return CONFIG.total;
+  if (key.includes("maxadult") || key.includes("adult")) return CONFIG.adult;
+  if (key.includes("maxyouth") || key.includes("youth")) return CONFIG.youth;
+  if (key.includes("maxchildren") || key.includes("children")) return CONFIG.children;
+  if (key.includes("maxcampus") || key.includes("campus")) return CONFIG.campus;
   if (key.includes("recorded") || key.includes("matching") || key.includes("total")) return CONFIG.records;
   return CONFIG.total;
 }
