@@ -2,6 +2,7 @@ import {
   BadgeCheck,
   BarChart3,
   ClipboardCheck,
+  ClipboardList,
   DatabaseBackup,
   FileUp,
   GitCompareArrows,
@@ -51,6 +52,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { name: "Analytics", href: "/analytics", icon: BarChart3, permission: "analytics:read" },
       { name: "Verification", href: "/verification", icon: BadgeCheck, permission: "verification:read" },
+      { name: "Headcount", href: "/headcount", icon: ClipboardList, permission: "headcount:read" },
     ],
   },
   {

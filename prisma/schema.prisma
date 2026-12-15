@@ -52,6 +52,13 @@ enum VerificationStatus {
   VERIFIED
 }
 
+enum HeadcountCategory {
+  ADULT
+  YOUTH
+  CHILDREN
+  CAMPUS
+}
+
 enum RegistrationSource {
   IMPORT
   MANUAL
@@ -311,6 +318,29 @@ model BackupRecord {
 
   @@index([createdAt])
   @@index([status])
+}
+
+model HeadcountEntry {
+  id                String            @id @default(cuid())
+  category          HeadcountCategory
+  date              String            @db.VarChar(10)
+  session           String            @db.VarChar(128)
+  message           String            @db.VarChar(255)
+  dayLabel          String            @db.VarChar(16)
+  messageNumber     String            @db.VarChar(16)
+  maleCount         Int               @default(0)
+  femaleCount       Int               @default(0)
+  altarCallMale     Int               @default(0)
+  altarCallFemale   Int               @default(0)
+  strikingTestimony String?           @db.VarChar(50)
+  createdById       String?           @db.VarChar(64)
+  updatedById       String?           @db.VarChar(64)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@unique([category, date, session, message])
+  @@index([category, date])
+  @@index([createdAt])
 }
 
 model AppSetting {

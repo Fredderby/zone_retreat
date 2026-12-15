@@ -14,6 +14,8 @@ describe("PERMISSIONS", () => {
       "verification:read",
       "verification:write",
       "verification:reverse",
+      "headcount:read",
+      "headcount:write",
       "diet:read",
       "diet:export",
       "backups:read",
