@@ -12,10 +12,12 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const category = parseHeadcountCategory(url.searchParams.get("category"));
     const date = (url.searchParams.get("date") ?? "").trim();
+    const day = (url.searchParams.get("day") ?? "").trim();
     const q = (url.searchParams.get("q") ?? "").trim();
     const where: Prisma.HeadcountEntryWhereInput = {
       category,
       ...(date ? { date } : {}),
+      ...(day ? { dayLabel: day } : {}),
       ...(q ? { OR: [{ message: { contains: q } }, { session: { contains: q } }, { strikingTestimony: { contains: q } }] } : {}),
     };
     const [rows, categoryRows, allPeakRows] = await Promise.all([
@@ -28,7 +30,7 @@ export async function GET(request: Request) {
       { male: 0, female: 0, altarMale: 0, altarFemale: 0, entries: 0 },
     );
     const peaks = computeHeadcountPeaks(allPeakRows);
-    return NextResponse.json({ category, date: date || null, q: q || null, rows, totals, peaks });
+    return NextResponse.json({ category, date: date || null, day: day || null, q: q || null, rows, totals, peaks });
   } catch (error) {
     if (error instanceof ForbiddenError) return NextResponse.json({ error: error.message }, { status: 403 });
     console.error("HEADCOUNT_LIST_FAILED", safeLogError(error));

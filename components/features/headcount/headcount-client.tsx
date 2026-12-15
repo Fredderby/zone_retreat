@@ -31,12 +31,11 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
   const queryClient = useQueryClient();
   const [category, setCategory] = useState<HeadcountCategory>("ADULT");
   const [messageId, setMessageId] = useState("");
-  const [date, setDate] = useState("");
   const [counts, setCounts] = useState(emptyCounts);
   const [testimony, setTestimony] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [dateFilter, setDateFilter] = useState("");
+  const [dayFilter, setDayFilter] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Entry | null>(null);
@@ -49,9 +48,9 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
   const queryString = useMemo(() => {
     const params = new URLSearchParams({ category });
     if (search.trim()) params.set("q", search.trim());
-    if (dateFilter) params.set("date", dateFilter);
+    if (dayFilter) params.set("day", dayFilter);
     return params.toString();
-  }, [category, search, dateFilter]);
+  }, [category, search, dayFilter]);
 
   const query = useQuery({
     queryKey: ["headcount", queryString],
@@ -68,23 +67,21 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
   const attendanceTotal = totals.male + totals.female;
   const altarTotal = totals.altarMale + totals.altarFemale;
 
-  const completed = [selectedOption, date, counts.male, counts.female, counts.altarMale, counts.altarFemale, testimony].filter(Boolean).length;
-  const progressPercent = Math.round((completed / 7) * 100);
+  const selectedDay = selectedOption?.dayLabel ?? "";
+  const completed = [selectedOption, counts.male, counts.female, counts.altarMale, counts.altarFemale, testimony].filter(Boolean).length;
+  const progressPercent = Math.round((completed / 6) * 100);
 
-  function resetForm() { setMessageId(""); setDate(""); setCounts(emptyCounts); setTestimony(""); setEditingId(null); setError(null); }
+  function resetForm() { setMessageId(""); setCounts(emptyCounts); setTestimony(""); setEditingId(null); setError(null); }
   function switchCategory(next: HeadcountCategory) { setCategory(next); resetForm(); }
 
   function selectMessage(id: string) {
     setMessageId(id); setError(null);
-    const option = headcountMessageById(category, id);
-    if (option) setDate(option.date);
   }
 
   function startEdit(row: Entry) {
     const option = HEADCOUNT_MESSAGES[row.category].find((candidate) => candidate.session === row.session && candidate.message === row.message && candidate.messageNumber === row.messageNumber && candidate.dayLabel === row.dayLabel);
     setCategory(row.category);
     setMessageId(option?.id ?? "");
-    setDate(row.date);
     setCounts({ male: String(row.maleCount), female: String(row.femaleCount), altarMale: String(row.altarCallMale), altarFemale: String(row.altarCallFemale) });
     setTestimony(row.strikingTestimony ?? "");
     setEditingId(row.id);
@@ -98,7 +95,7 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
     if (!selectedOption) { setError("Select a message for this category."); return; }
     const payload = {
       category,
-      date,
+      date: selectedOption.date,
       session: selectedOption.session,
       message: selectedOption.message,
       dayLabel: selectedOption.dayLabel,
@@ -181,7 +178,7 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
           <div className="relative mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-center gap-3">
               <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.1rem] bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-[0_16px_34px_-14px_rgba(37,99,235,.55)]" aria-hidden="true"><ClipboardList className="h-6 w-6" /><span className="pointer-events-none absolute inset-x-2.5 top-2 h-px rounded-full bg-white/70" /></span>
-              <div><h2 className="text-lg font-black tracking-[-0.02em] text-slate-950">{editingId ? `Edit ${singular} Headcount` : `${singular} Headcount`}</h2><p className="mt-1 text-xs leading-5 text-slate-500">Choose the message, confirm the date, then enter the counts for this session.</p></div>
+              <div><h2 className="text-lg font-black tracking-[-0.02em] text-slate-950">{editingId ? `Edit ${singular} Headcount` : `${singular} Headcount`}</h2><p className="mt-1 text-xs leading-5 text-slate-500">Choose the message — the day is set automatically — then enter the counts for this session.</p></div>
             </div>
             {editingId && <button type="button" onClick={resetForm} className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-slate-50"><X className="h-4 w-4" />Cancel edit</button>}
           </div>
@@ -193,14 +190,15 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
                 <option value="">Select a {singular} message…</option>
                 {options.map((option) => <option key={option.id} value={option.id}>{option.dayLabel} · {option.messageNumber} — {option.session}: {option.message}</option>)}
               </select>
-              {selectedOption && <span className="mt-2 flex flex-wrap gap-1.5"><span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700">{selectedOption.date}</span><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">{selectedOption.dayLabel}</span><span className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-700">{selectedOption.messageNumber}</span><span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600">{selectedOption.session}</span></span>}
+              {selectedOption && <span className="mt-2 flex flex-wrap gap-1.5"><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">{selectedOption.dayLabel}</span><span className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-700">{selectedOption.messageNumber}</span><span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600">{selectedOption.session}</span></span>}
             </label>
 
-            <label className="group/field block">
-              <FieldLabel icon={CalendarDays} label="Date" />
-              <input type="date" value={date} onChange={(event) => { setDate(event.target.value); setError(null); }} required className="premium-input h-12 w-full px-4 text-sm font-medium shadow-sm transition group-focus-within/field:border-sky-300" />
-            </label>
-            <div aria-hidden="true" className="hidden sm:block" />
+            <div className="group/field block">
+              <FieldLabel icon={CalendarDays} label="Day" />
+              <div className="premium-input flex h-12 w-full items-center justify-between gap-2 px-4 text-sm font-semibold shadow-sm">
+                {selectedDay ? <><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">{selectedDay}</span><span className="truncate text-[11px] font-medium text-slate-400">Auto from message</span></> : <span className="text-sm font-medium text-slate-400">Select a message to set the day</span>}
+              </div>
+            </div>
 
             <label className="group/field block"><FieldLabel icon={User} label={`${singular} Male`} /><input type="number" inputMode="numeric" min={0} step={1} value={counts.male} onChange={(event) => setCounts((c) => ({ ...c, male: event.target.value }))} placeholder="0" required className="premium-input h-12 w-full px-4 text-sm font-semibold shadow-sm transition group-focus-within/field:border-sky-300" /></label>
             <label className="group/field block"><FieldLabel icon={Users} label={`${singular} Female`} /><input type="number" inputMode="numeric" min={0} step={1} value={counts.female} onChange={(event) => setCounts((c) => ({ ...c, female: event.target.value }))} placeholder="0" required className="premium-input h-12 w-full px-4 text-sm font-semibold shadow-sm transition group-focus-within/field:border-sky-300" /></label>
@@ -214,14 +212,14 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
           </div>
 
           <div className="mt-5">
-            <div className="mb-2 flex items-center justify-between gap-3 text-[11px]"><span className="font-semibold text-slate-500">Entry progress</span><strong className="font-bold text-slate-700" aria-live="polite">{completed}/7 · {progressPercent}%</strong></div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 shadow-inner" role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} aria-label="Headcount entry progress"><div className={`h-full rounded-full transition-[width] duration-500 ${completed === 7 ? "bg-gradient-to-r from-emerald-400 to-teal-500" : "bg-gradient-to-r from-sky-400 to-blue-600"}`} style={{ width: `${progressPercent}%` }} /></div>
+            <div className="mb-2 flex items-center justify-between gap-3 text-[11px]"><span className="font-semibold text-slate-500">Entry progress</span><strong className="font-bold text-slate-700" aria-live="polite">{completed}/6 · {progressPercent}%</strong></div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 shadow-inner" role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} aria-label="Headcount entry progress"><div className={`h-full rounded-full transition-[width] duration-500 ${completed === 6 ? "bg-gradient-to-r from-emerald-400 to-teal-500" : "bg-gradient-to-r from-sky-400 to-blue-600"}`} style={{ width: `${progressPercent}%` }} /></div>
           </div>
 
           {error && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{error}</p>}
 
           <div className="mt-6 flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs leading-5 text-slate-500">One entry per message, per date. Edit an existing row if a count needs correction.</p>
+            <p className="text-xs leading-5 text-slate-500">One entry per message, per day. Edit an existing row if a count needs correction.</p>
             <div className="grid gap-2 sm:flex sm:justify-end">
               <button type="button" onClick={resetForm} disabled={saving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"><X className="h-4 w-4" />Clear</button>
               <button type="submit" disabled={saving} className="relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-sky-600 via-blue-600 to-cyan-500 px-6 py-2.5 text-sm font-bold text-white shadow-[0_18px_38px_-16px_rgba(37,99,235,.6)] transition hover:brightness-105 active:translate-y-px disabled:opacity-60"><span className="pointer-events-none absolute inset-x-3 top-1 h-px rounded-full bg-white/50" aria-hidden="true" />{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}{editingId ? "Save changes" : "Record Headcount"}</button>
@@ -236,14 +234,13 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
         <div className="mb-3 flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-slate-950">{singular} Headcount entries</p><p className="mt-0.5 text-xs text-slate-500">{rows.length} shown · {totals.entries} recorded for {singular}</p></div><span className="hidden items-center gap-1.5 text-xs font-semibold text-slate-500 sm:flex"><span className={`h-1.5 w-1.5 rounded-full bg-emerald-400 ${query.isFetching ? "animate-pulse" : ""}`} />{query.isFetching ? "Syncing…" : "Auto-updating"}</span></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="relative"><span className="sr-only">Search headcount</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search message, session or testimony…" className="premium-input h-11 w-full pl-9 pr-3 text-sm" /></label>
-          <label className="relative"><span className="sr-only">Filter by date</span><CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input type="date" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} className="premium-input h-11 w-full pl-9 pr-3 text-sm" /></label>
+          <label className="relative"><span className="sr-only">Filter by day</span><CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><select value={dayFilter} onChange={(event) => setDayFilter(event.target.value)} className="premium-input h-11 w-full pl-9 pr-3 text-sm"><option value="">All days</option><option value="Day 1">Day 1</option><option value="Day 2">Day 2</option><option value="Day 3">Day 3</option><option value="Day 4">Day 4</option><option value="Day 5">Day 5</option></select></label>
         </div>
       </div>
 
       <div className="executive-table-wrap">
         <table className="executive-table min-w-[1080px]">
           <thead><tr>
-            <th className="p-3 text-left" scope="col">Date</th>
             <th className="p-3 text-left" scope="col">Day</th>
             <th className="p-3 text-left" scope="col">Session / Message</th>
             <th className="p-3 text-right" scope="col">{singular} M</th>
@@ -256,9 +253,8 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
             {canWrite && <th className="p-3 text-right" scope="col">Actions</th>}
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {!rows.length ? <tr><td colSpan={canWrite ? 11 : 10} className="table-empty">{query.isLoading ? <LoaderCircle className="mx-auto h-5 w-5 animate-spin" /> : query.isError ? "Headcount could not be loaded." : `No ${singular} Headcount entries yet. Record the first message above.`}</td></tr> : rows.map((row) => (
+            {!rows.length ? <tr><td colSpan={canWrite ? 10 : 9} className="table-empty">{query.isLoading ? <LoaderCircle className="mx-auto h-5 w-5 animate-spin" /> : query.isError ? "Headcount could not be loaded." : `No ${singular} Headcount entries yet. Record the first message above.`}</td></tr> : rows.map((row) => (
               <tr key={row.id} className="hover:bg-slate-50">
-                <td className="whitespace-nowrap p-3 text-xs font-semibold text-slate-600">{row.date}</td>
                 <td className="whitespace-nowrap p-3"><span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700">{row.dayLabel}</span></td>
                 <td className="min-w-[260px] p-3"><p className="text-xs font-bold uppercase tracking-[0.06em] text-slate-400">{row.session} · {row.messageNumber}</p><p className="mt-1 break-words text-sm font-semibold leading-5 text-slate-900">{row.message}</p></td>
                 <td className="p-3 text-right font-semibold tabular-nums">{row.maleCount.toLocaleString()}</td>
@@ -272,14 +268,14 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
               </tr>
             ))}
           </tbody>
-          {rows.length > 0 && <tfoot><tr className="border-t-2 border-sky-100 bg-sky-50/70 font-bold text-slate-900"><td className="p-3 text-xs uppercase tracking-wide" colSpan={3}>Totals · {singular}</td><td className="p-3 text-right tabular-nums">{totals.male.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{totals.female.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{attendanceTotal.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{totals.altarMale.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{totals.altarFemale.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{altarTotal.toLocaleString()}</td><td className="p-3 text-xs font-medium text-slate-500" colSpan={canWrite ? 2 : 1}>{totals.entries} sessions recorded</td></tr></tfoot>}
+          {rows.length > 0 && <tfoot><tr className="border-t-2 border-sky-100 bg-sky-50/70 font-bold text-slate-900"><td className="p-3 text-xs uppercase tracking-wide" colSpan={2}>Totals · {singular}</td><td className="p-3 text-right tabular-nums">{totals.male.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{totals.female.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{attendanceTotal.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{totals.altarMale.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{totals.altarFemale.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{altarTotal.toLocaleString()}</td><td className="p-3 text-xs font-medium text-slate-500" colSpan={canWrite ? 2 : 1}>{totals.entries} sessions recorded</td></tr></tfoot>}
         </table>
       </div>
 
       {deleteTarget && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-3 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="delete-headcount-title">
           <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl sm:p-6">
-            <div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem] bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-lg shadow-red-500/30"><Trash2 className="h-5 w-5" /></span><div><h2 id="delete-headcount-title" className="text-lg font-bold tracking-[-0.02em] text-slate-950">Delete this headcount?</h2><p className="mt-1 text-sm leading-6 text-slate-500">{deleteTarget.date} · {deleteTarget.session} — {deleteTarget.message}. This cannot be undone.</p></div></div>
+            <div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem] bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-lg shadow-red-500/30"><Trash2 className="h-5 w-5" /></span><div><h2 id="delete-headcount-title" className="text-lg font-bold tracking-[-0.02em] text-slate-950">Delete this headcount?</h2><p className="mt-1 text-sm leading-6 text-slate-500">{deleteTarget.dayLabel} · {deleteTarget.session} — {deleteTarget.message}. This cannot be undone.</p></div></div>
             <div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setDeleteTarget(null)} disabled={deleting} className="inline-flex min-h-11 items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 disabled:opacity-60">Cancel</button><button type="button" onClick={() => void confirmDelete()} disabled={deleting} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-red-500 to-rose-600 px-4 py-2 text-sm font-bold text-white shadow-sm disabled:opacity-60">{deleting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}Delete entry</button></div>
           </div>
         </div>
