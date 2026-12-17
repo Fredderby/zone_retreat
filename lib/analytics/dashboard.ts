@@ -1,18 +1,17 @@
 import { prisma } from "../db";
+import { percentage, type Distribution } from "./percentage";
+export { percentage, distributionsWithPercentages, type Distribution, type PercentageDistribution } from "./percentage";
 
 export type DashboardSummary = {
   total: number; verified: number; pendingVerification: number; male: number; female: number;
   fullAttendance: number; partialAttendance: number; withDependants: number; dietaryRequirements: number;
   accommodationRequests: number; assistanceRequests: number; percentages: Record<string, number>;
 };
-export type Distribution = { name: string; value: number };
 export type DashboardCharts = {
   byRegion: Distribution[]; byGender: Distribution[]; byAgeGroup: Distribution[]; byCategory: Distribution[];
   byAssembly: Distribution[]; attendanceSplit: Distribution[]; dailyTrend: Distribution[];
 };
 export type RecentRegistration = { id: string; registrationCode: string; fullNameRaw: string; regionGroupRaw: string | null; verificationStatus: string; createdAt: string };
-
-export function percentage(part: number, total: number): number { return total ? Math.round((part / total) * 1000) / 10 : 0; }
 
 function display(value: string | null | undefined): string { return value?.trim() || "Not specified"; }
 function humanize(value: string | null | undefined): string { return display(value).replaceAll("_", " "); }

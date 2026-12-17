@@ -13,18 +13,14 @@ const fixtures = [
 ];
 
 describe("analytics", () => {
-  it("produces all 12 accurate sections with partitioned totals", () => {
+  it("produces only the four retained sections with partitioned totals", () => {
     const sections = aggregateAnalytics(fixtures);
-    expect(sections).toHaveLength(12);
+    expect(sections).toHaveLength(4);
     expect(sections.map((s) => s.key)).toEqual([
-      "regionalDistribution","districtDistribution","localAssemblyParticipation","genderDistribution","ageGroupDistribution","pastorMinisterVsChurchWorker","departmentalDistribution","attendance","dependants","dietary","accommodation","assistance",
+      "regionalDistribution","genderDistribution","ageGroupDistribution","departmentalDistribution",
     ]);
-    for (const key of ["regionalDistribution","districtDistribution","localAssemblyParticipation","genderDistribution","ageGroupDistribution","pastorMinisterVsChurchWorker","departmentalDistribution","attendance","dependants","dietary","accommodation","assistance"]) expect(sum(find(sections, key)?.rows ?? [])).toBe(fixtures.length);
-    const pastor = find(sections, "pastorMinisterVsChurchWorker");
-    expect(pastor?.rows.find((r) => r.name === "Pastor/Minister")?.value).toBe(1);
-    expect(pastor?.rows.find((r) => r.name === "Church Worker")?.value).toBe(1);
-    expect((pastor?.rows.find((r) => r.name === "Pastor/Minister")?.value ?? 0) + (pastor?.rows.find((r) => r.name === "Church Worker")?.value ?? 0)).toBe(2); // known statuses
-    expect(find(sections, "dependants")?.metrics?.totalDependants).toBe(5);
+    for (const key of ["regionalDistribution","genderDistribution","ageGroupDistribution","departmentalDistribution"]) expect(sum(find(sections, key)?.rows ?? [])).toBe(fixtures.length);
+    for (const key of ["districtDistribution","localAssemblyParticipation","pastorMinisterVsChurchWorker","attendance","dependants","dietary","accommodation","assistance"]) expect(find(sections, key)).toBeUndefined();
   });
 
   it("groups case/spelling display-label variants into one unique row", () => {
@@ -39,7 +35,7 @@ describe("analytics", () => {
     const report = { total: fixtures.length, filters: {}, sections: aggregateAnalytics(fixtures) };
     const buffer = buildAnalyticsWorkbook(report);
     const workbook = XLSX.read(buffer, { type: "buffer" });
-    expect(workbook.SheetNames).toHaveLength(12);
+    expect(workbook.SheetNames).toHaveLength(4);
     expect(workbook.SheetNames[0]?.startsWith("Regional registration")).toBe(true);
   });
 

@@ -1,12 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
-import { getDashboardCharts, getDashboardSummary, percentage } from "../../lib/analytics/dashboard";
+import { distributionsWithPercentages, getDashboardCharts, getDashboardSummary, percentage } from "../../lib/analytics/dashboard";
 import { prisma } from "../../lib/db";
 
 function findValue(rows: { name: string; value: number }[], name: string): number { return rows.find((r) => r.name === name)?.value ?? 0; }
 
 describe("dashboard aggregates", () => {
   it("rounds percentages safely", () => { expect(percentage(1, 3)).toBe(33.3); expect(percentage(1, 0)).toBe(0); });
+
+  it("labels chart distributions with their share of the total", () => {
+    expect(distributionsWithPercentages([{ name: "A", value: 1 }, { name: "B", value: 2 }], 3)).toEqual([
+      { name: "A", value: 1, percent: 33.3, percentLabel: "33.3%" },
+      { name: "B", value: 2, percent: 66.7, percentLabel: "66.7%" },
+    ]);
+    expect(distributionsWithPercentages([{ name: "Empty", value: 0 }], 0)[0]?.percentLabel).toBe("0.0%");
+  });
 
   it("matches counts and chart splits for a seeded fixture set without touching existing rows", async () => {
     const run = randomUUID();

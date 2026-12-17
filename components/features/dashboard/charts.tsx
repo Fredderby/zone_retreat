@@ -6,6 +6,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
   Legend,
   Line,
   LineChart,
@@ -16,7 +17,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { Distribution } from "@/lib/analytics/dashboard";
+import { distributionsWithPercentages, type Distribution } from "@/lib/analytics/percentage";
 
 const colors = [
   "#0ea5e9", // sky-500
@@ -109,20 +110,41 @@ export function ChartCard({
   );
 }
 
+function PercentageTooltip({ active, payload, label }: {
+  active?: boolean;
+  payload?: { payload?: Distribution & { percentLabel?: string } }[];
+  label?: string | number;
+}) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload;
+  return (
+    <div style={tooltipStyle}>
+      <p className="text-[11px] font-semibold text-slate-700">{label}</p>
+      <p className="mt-1 text-[11px] text-slate-500">Registrations: <strong className="font-bold text-slate-900">{row?.value?.toLocaleString() ?? "0"}</strong></p>
+      <p className="mt-0.5 text-[11px] text-slate-500">Share: <strong className="font-bold text-slate-900">{row?.percentLabel ?? "0.0%"}</strong></p>
+    </div>
+  );
+}
+
 export function BarDistributionChart({
   title,
   data,
   loading = false,
+  total,
+  showPercentages = false,
 }: {
   title: string;
   data: Distribution[];
   loading?: boolean;
+  total?: number;
+  showPercentages?: boolean;
 }) {
-  const chartData = [...data].sort((a, b) => b.value - a.value).slice(0, 12);
+  const sorted = [...data].sort((a, b) => b.value - a.value).slice(0, 12);
+  const chartData = showPercentages && total !== undefined ? distributionsWithPercentages(sorted, total) : sorted;
   return (
     <ChartCard title={title} empty={!chartData.length} loading={loading}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={chartData} margin={{ top: 4, right: 12, left: 8, bottom: 28 }}>
+        <BarChart data={chartData} margin={{ top: showPercentages ? 26 : 4, right: 12, left: 8, bottom: 28 }}>
           <ChartDefs />
           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
           <XAxis
@@ -144,7 +166,11 @@ export function BarDistributionChart({
             tickCount={5}
             width={40}
           />
-          <Tooltip contentStyle={tooltipStyle} formatter={(value) => [value?.toLocaleString() ?? "0", "Registrations"]} />
+          <Tooltip
+            contentStyle={tooltipStyle}
+            formatter={(value) => [value?.toLocaleString() ?? "0", "Registrations"]}
+            {...(showPercentages ? { content: <PercentageTooltip /> } : {})}
+          />
           <Bar
             dataKey="value"
             name="Registrations"
@@ -155,6 +181,7 @@ export function BarDistributionChart({
             {chartData.map((entry, index) => (
               <Cell key={`cell-${index}`} fill={`url(#${gradientId(colors[index % colors.length])})`} />
             ))}
+            {showPercentages && <LabelList dataKey="percentLabel" position="top" offset={6} fill="#334155" fontSize={10} fontWeight={700} fontFamily="inherit" />}
           </Bar>
           <Legend
             wrapperStyle={{ paddingTop: 16 }}
