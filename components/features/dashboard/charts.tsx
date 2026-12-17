@@ -1,11 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  Label,
   LabelList,
   Legend,
   Line,
@@ -17,7 +19,22 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { compactTick, pieLegendItems, trendTick, visibleBars } from "@/lib/analytics/chart-display";
 import { distributionsWithPercentages, type Distribution } from "@/lib/analytics/percentage";
+
+function useElementWidth<T extends HTMLElement>() {
+  const [element, setElement] = useState<T | null>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!element) return;
+    const update = () => setWidth(element.getBoundingClientRect().width);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return [setElement, width] as const;
+}
 
 const colors = [
   "#0ea5e9", // sky-500
@@ -74,11 +91,13 @@ export function ChartCard({
   children,
   empty,
   loading = false,
+  heightClass = "h-72",
 }: {
   title: string;
   children: React.ReactNode;
   empty: boolean;
   loading?: boolean;
+  heightClass?: string;
 }) {
   return (
     <div className="premium-card p-5 relative overflow-hidden" aria-busy={loading}>
@@ -87,7 +106,7 @@ export function ChartCard({
         <span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-sky-600" />
         {title}
       </h2>
-      <div className="h-72 relative z-10">
+      <div className={`${heightClass} relative z-10`}>
         {loading ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-200 bg-slate-50 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500">
             <svg className="h-6 w-6 text-sky-500 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -139,24 +158,28 @@ export function BarDistributionChart({
   total?: number;
   showPercentages?: boolean;
 }) {
-  const sorted = [...data].sort((a, b) => b.value - a.value).slice(0, 12);
+  const [measureRef, width] = useElementWidth<HTMLDivElement>();
+  const compact = width > 0 && width < 480;
+  const sorted = visibleBars(data, compact);
   const chartData = showPercentages && total !== undefined ? distributionsWithPercentages(sorted, total) : sorted;
   return (
-    <ChartCard title={title} empty={!chartData.length} loading={loading}>
+    <ChartCard title={title} empty={!chartData.length} loading={loading} heightClass="h-80 sm:h-72">
+      <div ref={measureRef} className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={chartData} margin={{ top: showPercentages ? 26 : 4, right: 12, left: 8, bottom: 28 }}>
+        <BarChart data={chartData} margin={{ top: showPercentages ? 26 : compact ? 10 : 4, right: 10, left: compact ? 6 : 8, bottom: compact ? 4 : 28 }}>
           <ChartDefs />
           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
           <XAxis
             dataKey="name"
             tick={axis}
             interval={0}
-            angle={-20}
+            angle={compact ? -45 : -20}
             textAnchor="end"
-            height={55}
+            height={compact ? 78 : 55}
             tickLine={false}
             axisLine={false}
-            tickMargin={8}
+            tickMargin={compact ? 4 : 8}
+            tickFormatter={(value) => compactTick(String(value ?? ""), compact)}
           />
           <YAxis
             allowDecimals={false}
@@ -164,7 +187,7 @@ export function BarDistributionChart({
             tickLine={false}
             axisLine={false}
             tickCount={5}
-            width={40}
+            width={compact ? 30 : 40}
           />
           <Tooltip
             contentStyle={tooltipStyle}
@@ -184,12 +207,24 @@ export function BarDistributionChart({
             {showPercentages && <LabelList dataKey="percentLabel" position="top" offset={6} fill="#334155" fontSize={10} fontWeight={700} fontFamily="inherit" />}
           </Bar>
           <Legend
-            wrapperStyle={{ paddingTop: 16 }}
+            wrapperStyle={{ paddingTop: compact ? 4 : 16 }}
             formatter={(name: string) => <span style={{ fontSize: 11, color: "#64748b", fontWeight: 500 }}>{name}</span>}
           />
         </BarChart>
       </ResponsiveContainer>
+      </div>
     </ChartCard>
+  );
+}
+
+function PieCenterLabel({ viewBox, total }: { viewBox?: { cx?: number; cy?: number }; total: number }) {
+  const cx = viewBox?.cx ?? 0;
+  const cy = viewBox?.cy ?? 0;
+  return (
+    <g>
+      <text x={cx} y={cy - 6} textAnchor="middle" dominantBaseline="middle" fill="#64748b" fontSize={9} fontWeight={700} letterSpacing="0.12em">TOTAL</text>
+      <text x={cx} y={cy + 9} textAnchor="middle" dominantBaseline="middle" fill="#0f172a" fontSize={18} fontWeight={800}>{total.toLocaleString()}</text>
+    </g>
   );
 }
 
@@ -202,51 +237,56 @@ export function PieDistributionChart({
   data: Distribution[];
   loading?: boolean;
 }) {
+  const [measureRef, width] = useElementWidth<HTMLDivElement>();
+  const compact = width > 0 && width < 360;
+  const items = pieLegendItems(data);
+  const total = data.reduce((sum, row) => sum + row.value, 0);
   return (
-    <ChartCard title={title} empty={!data.length} loading={loading}>
-      <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
-          <Pie
-            data={data}
-            dataKey="value"
-            nameKey="name"
-            innerRadius={56}
-            outerRadius={92}
-            paddingAngle={4}
-            label={({ name, percent }) => (
-              <text
-                fill="#475569"
-                fontSize={11}
-                fontWeight={500}
-                fontFamily="inherit"
-              >
-                {name} {(percent != null ? percent * 100 : 0).toFixed(1)}%
-              </text>
-            )}
-            labelLine={false}
-          >
-            {data.map((_, i) => (
-              <Cell key={i} fill={colors[i % colors.length]} />
-            ))}
-          </Pie>
-          <Tooltip
-            contentStyle={{
-              ...tooltipStyle,
-              background: "rgba(255, 255, 255, 0.98)",
-            }}
-            formatter={(value, name) => [value?.toLocaleString() ?? "0", name]}
-          />
-          <Legend
-            layout="vertical"
-            align="right"
-            verticalAlign="middle"
-            iconType="circle"
-            iconSize={8}
-            wrapperStyle={{ paddingTop: 20 }}
-            formatter={(name: string) => <span style={{ fontSize: 11, color: "#475569", fontWeight: 500 }}>{name}</span>}
-          />
-        </PieChart>
-      </ResponsiveContainer>
+    <ChartCard title={title} empty={!items.length} loading={loading}>
+      <div ref={measureRef} className="h-full w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={items}
+              dataKey="value"
+              nameKey="name"
+              cx="50%"
+              cy={compact ? "42%" : "50%"}
+              innerRadius={compact ? 40 : 54}
+              outerRadius={compact ? 62 : 88}
+              paddingAngle={4}
+              isAnimationActive={false}
+            >
+              {items.map((_, i) => (
+                <Cell key={i} fill={colors[i % colors.length]} />
+              ))}
+              <Label position="center" content={(props) => <PieCenterLabel viewBox={(props as { viewBox?: { cx?: number; cy?: number } }).viewBox} total={total} />} />
+            </Pie>
+            <Tooltip
+              contentStyle={{
+                ...tooltipStyle,
+                background: "rgba(255, 255, 255, 0.98)",
+              }}
+              formatter={(value, name) => {
+                const item = items.find((entry) => entry.name === name);
+                return [`${value?.toLocaleString() ?? "0"} · ${(item?.percent ?? 0).toFixed(1)}%`, name];
+              }}
+            />
+            <Legend
+              layout={compact ? "horizontal" : "vertical"}
+              align={compact ? "center" : "right"}
+              verticalAlign={compact ? "bottom" : "middle"}
+              iconType="circle"
+              iconSize={8}
+              wrapperStyle={{ paddingTop: 0 }}
+              formatter={(name: string) => {
+                const item = items.find((entry) => entry.name === name);
+                return <span style={{ fontSize: 11, color: "#475569", fontWeight: 500 }}>{item?.label ?? name}</span>;
+              }}
+            />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
     </ChartCard>
   );
 }
@@ -260,21 +300,25 @@ export function TrendChart({
   data: Distribution[];
   loading?: boolean;
 }) {
+  const [measureRef, width] = useElementWidth<HTMLDivElement>();
+  const compact = width > 0 && width < 480;
   return (
     <ChartCard title={title} empty={!data.length} loading={loading}>
+      <div ref={measureRef} className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 16, left: 8, bottom: 8 }}>
+        <LineChart data={data} margin={{ top: 8, right: 16, left: compact ? -4 : 28, bottom: 8 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
           <XAxis
             dataKey="name"
             tick={axis}
-            minTickGap={24}
+            minTickGap={compact ? 14 : 24}
             tickLine={false}
             axisLine={false}
-            tickMargin={8}
-            angle={-20}
+            tickMargin={compact ? 4 : 8}
+            angle={compact ? -35 : -20}
             textAnchor="end"
-            height={50}
+            height={compact ? 66 : 64}
+            tickFormatter={(value) => trendTick(String(value ?? ""), compact)}
           />
           <YAxis
             allowDecimals={false}
@@ -282,7 +326,7 @@ export function TrendChart({
             tickLine={false}
             axisLine={false}
             tickCount={5}
-            width={40}
+            width={compact ? 30 : 40}
           />
           <Tooltip contentStyle={tooltipStyle} formatter={(value) => [value?.toLocaleString() ?? "0", "Registrations"]} />
           <Line
@@ -304,6 +348,7 @@ export function TrendChart({
           />
         </LineChart>
       </ResponsiveContainer>
+      </div>
     </ChartCard>
   );
 }
