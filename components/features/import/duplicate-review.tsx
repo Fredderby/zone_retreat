@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { PageHeader } from "@/components/layout/page-header";
 import { FIELD_KEYS } from "@/lib/normalize";
+import { MobileBadge, MobileCard, MobileCardList, MobileCardState, type BadgeTone } from "@/components/features/common/mobile-cards";
 
 type ReviewType = "SAME_CONTACT_DIFF_NAME" | "SAME_NAME_DIFF_CONTACT" | "MISSING_CONTACT";
 type Candidate = { values?: Record<string, string>; normalizedName?: string; normalizedPhone?: string | null };
@@ -25,6 +26,48 @@ const typeLabels: Record<ReviewType, string> = {
   MISSING_CONTACT: "Missing contact number",
 };
 
+const statusLabels: Record<string, string> = { PENDING: "Pending", KEPT_AS_IS: "Kept as is", CORRECTED: "Corrected", DISMISSED: "Dismissed" };
+const statusTones: Record<string, BadgeTone> = { PENDING: "amber", KEPT_AS_IS: "emerald", CORRECTED: "blue", DISMISSED: "slate" };
+const similarityLabels: Record<ReviewType, string> = { SAME_CONTACT_DIFF_NAME: "Shared contact number", SAME_NAME_DIFF_CONTACT: "Shared full name", MISSING_CONTACT: "Missing contact number" };
+
+function cell(value: unknown, fallback = "—"): string { return String(value ?? "").trim() || fallback; }
+function initials(value: string): string { return value.trim().split(/\s+/).filter((part) => /[a-z0-9]/i.test(part)).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "?"; }
+
+type Decision = { id: string; mode: "KEEP_AS_IS" | "NEW_NUMBER"; candidate: Candidate };
+
+export function DuplicateCards({ rows, onDecision, busy = false }: { rows: ReviewRow[]; onDecision: (decision: Decision) => void; busy?: boolean }) {
+  return (
+    <MobileCardList label="Possible duplicates as cards">
+      {busy ? <MobileCardState state="loading" message="Loading reviews…" /> : !rows.length ? <MobileCardState state="empty" message="No possible duplicates in this view." /> : rows.map((row) => {
+        const values = row.candidate?.values ?? {};
+        const name = cell(values.fullName, "(No name)");
+        const pending = row.status === "PENDING";
+        return (
+          <MobileCard
+            key={row.id}
+            title={name}
+            subtitle={cell(values.registrationCode, `Row ${row.sourceRowIndex}`)}
+            initials={initials(name)}
+            badge={<MobileBadge tone={statusTones[row.status] ?? "slate"}>{statusLabels[row.status] ?? row.status}</MobileBadge>}
+            fields={[
+              { label: "Contact", value: cell(values.contactNumber, "Missing"), breakAll: true },
+              { label: "Local assembly", value: cell(values.localAssembly) },
+              { label: "District", value: cell(values.district) },
+              { label: "Type", value: typeLabels[row.type] },
+              { label: "Similarity", value: similarityLabels[row.type] },
+              { label: "Existing match", value: row.existingRegistration ? <>{cell(row.existingRegistration.fullNameRaw)}{row.existingRegistration.contactRaw && <span className="mt-1 block break-all [overflow-wrap:anywhere]">{row.existingRegistration.contactRaw}</span>}</> : "—" },
+            ]}
+            actions={pending ? <>
+              <button type="button" onClick={() => onDecision({ id: row.id, mode: "KEEP_AS_IS", candidate: row.candidate })} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-green-200 bg-white px-4 text-xs font-semibold text-green-800 transition hover:bg-green-50">Keep as is</button>
+              <button type="button" onClick={() => onDecision({ id: row.id, mode: "NEW_NUMBER", candidate: row.candidate })} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-blue-200 bg-white px-4 text-xs font-semibold text-blue-800 transition hover:bg-blue-50">Enter a new number</button>
+            </> : <span className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />Resolved</span>}
+          />
+        );
+      })}
+    </MobileCardList>
+  );
+}
+
 export function DuplicateReview() {
   const [rows, setRows] = useState<ReviewRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -33,7 +76,7 @@ export function DuplicateReview() {
   const [type, setType] = useState("");
   const [status, setStatus] = useState("PENDING");
   const [busy, setBusy] = useState(false);
-  const [dialog, setDialog] = useState<{ id: string; mode: "KEEP_AS_IS" | "NEW_NUMBER"; candidate: Candidate } | null>(null);
+  const [dialog, setDialog] = useState<Decision | null>(null);
   const queryClient = useQueryClient();
 
   const queryString = useMemo(() => {
@@ -65,7 +108,9 @@ export function DuplicateReview() {
         <div className="flex items-end"><button type="button" onClick={() => void load()} className="flex h-10 items-center gap-2 rounded-lg border px-3 text-sm"><Search className="h-4 w-4" />Refresh</button></div>
       </div>
 
-      <div className="executive-table-wrap">
+      <DuplicateCards rows={rows} onDecision={(decision) => setDialog(decision)} busy={busy} />
+
+      <div className="executive-table-wrap hidden 2xl:block">
         <table className="executive-table min-w-[950px]">
           <thead><tr><th className="p-3 text-left">Row</th><th className="p-3 text-left">Candidate</th><th className="p-3 text-left">Type</th><th className="p-3 text-left">Contact</th><th className="p-3 text-left">Existing match</th><th className="p-3 text-left">Status</th><th className="p-3 text-right">Decision</th></tr></thead>
           <tbody className="divide-y divide-slate-100">

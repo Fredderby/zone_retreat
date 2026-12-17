@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { invalidateFor } from "@/lib/query/keys";
 import { PageHeader } from "@/components/layout/page-header";
+import { MobileBadge, MobileCard, MobileCardList, MobileCardState } from "@/components/features/common/mobile-cards";
 import { formatUtcDateTime } from "@/lib/format";
 import { KeyRound, LoaderCircle, UserPlus, UserRoundX } from "lucide-react";
 
@@ -18,6 +19,89 @@ type UserRow = {
 };
 
 const roles = ["SUPER_ADMIN", "ADMIN", "REGISTRATION_OFFICER", "VERIFIER", "CATERING_OFFICER", "VIEWER"];
+
+const ROLE_SUMMARY: Record<string, string> = {
+  SUPER_ADMIN: "Full system, user and security administration",
+  ADMIN: "Manage users, registrations and settings",
+  REGISTRATION_OFFICER: "Create and manage registrations and check-in",
+  VERIFIER: "Verify registrations and attendee records",
+  CATERING_OFFICER: "Manage catering counts and meal distribution",
+  VIEWER: "Read-only access to reports and registrations",
+};
+
+function roleSummary(role: string): string { return ROLE_SUMMARY[role] ?? "Server-defined access"; }
+function initials(value: string): string { return value.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "?"; }
+
+export function UserCards({
+  users,
+  busy,
+  onIssueToken,
+  onRoleChange,
+  onDeactivate,
+}: {
+  users: UserRow[];
+  busy: boolean;
+  onIssueToken: (id: string) => void;
+  onRoleChange: (id: string, role: string) => void;
+  onDeactivate: (id: string) => void;
+}) {
+  return (
+    <MobileCardList label="Users as cards">
+      {!users.length ? (
+        <MobileCardState state="empty" message="No user accounts yet." />
+      ) : users.map((user) => (
+        <MobileCard
+          key={user.id}
+          title={user.name}
+          subtitle={user.role}
+          initials={initials(user.name)}
+          badge={<MobileBadge tone={user.active ? "emerald" : "slate"}>{user.active ? "Active" : "Inactive"}</MobileBadge>}
+          fields={[
+            { label: "Email", value: user.email, breakAll: true },
+            { label: "Permissions", value: roleSummary(user.role) },
+            { label: "Last login", value: formatUtcDateTime(user.lastLoginAt) },
+          ]}
+          actions={
+            <div className="flex w-full flex-col gap-2">
+              <label className="flex w-full flex-col gap-1">
+                <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">Role</span>
+                <select
+                  value={user.role}
+                  disabled={busy}
+                  onChange={(event) => onRoleChange(user.id, event.target.value)}
+                  aria-label={`Role for ${user.name}`}
+                  className="premium-input min-h-11 w-full px-2 text-[11px] font-semibold disabled:opacity-50"
+                >
+                  {roles.map((role) => <option key={role}>{role}</option>)}
+                </select>
+              </label>
+              <div className="flex flex-wrap justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => onIssueToken(user.id)}
+                  disabled={busy}
+                  aria-label={`Issue reset token for ${user.name}`}
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[0.65rem] border border-sky-200 px-3 text-[11px] font-bold text-blue-700 transition hover:bg-sky-50 disabled:opacity-50"
+                >
+                  <KeyRound className="h-4 w-4" />Issue reset token
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeactivate(user.id)}
+                  disabled={busy || !user.active}
+                  aria-label={`Deactivate ${user.name}`}
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[0.65rem] border border-rose-200 px-3 text-[11px] font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-40"
+                >
+                  <UserRoundX className="h-4 w-4" />Deactivate
+                </button>
+              </div>
+            </div>
+          }
+        />
+      ))}
+    </MobileCardList>
+  );
+}
 
 export function UsersClient({ users: initial }: { users: UserRow[] }) {
   const [users, setUsers] = useState(initial);
@@ -109,7 +193,15 @@ export function UsersClient({ users: initial }: { users: UserRow[] }) {
         </div>
       )}
 
-      <div className="executive-table-wrap">
+      <UserCards
+        users={users}
+        busy={busy}
+        onIssueToken={(id) => void issueToken(id)}
+        onRoleChange={(id, role) => { if (confirm("Change this user's role?")) void updateUser(id, { role }); }}
+        onDeactivate={(id) => { if (confirm("Deactivate this user?")) void updateUser(id, { active: false }); }}
+      />
+
+      <div className="executive-table-wrap hidden 2xl:block">
         <table className="executive-table min-w-[760px]">
           <thead>
             <tr><th className="p-3">Name</th><th className="p-3">Email</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3">Last login</th><th className="p-3 text-right">Actions</th></tr>

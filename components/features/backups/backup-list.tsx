@@ -2,13 +2,82 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DatabaseBackup, Download, LoaderCircle, ShieldCheck } from "lucide-react";
+import { DatabaseBackup, Download, LoaderCircle, RotateCcw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
+import { MobileBadge, MobileCard, MobileCardList, MobileCardState } from "@/components/features/common/mobile-cards";
 import { invalidateFor, queryKeys } from "@/lib/query/keys";
 
 type Backup = { id: string; fileName: string; createdAt: string; sizeBytes: number; status: string; createdById: string; administrator?: string | null; type: string; checksumSha256?: string | null };
 function size(bytes: number) { if (!bytes) return "0 B"; const units = ["B", "KB", "MB", "GB"]; const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024))); return `${(bytes / 1024 ** i).toFixed(1)} ${units[i]}`; }
+
+function statusBadge(status: string): { tone: "emerald" | "amber" | "rose"; label: string } {
+  if (status === "COMPLETED") return { tone: "emerald", label: "Completed" };
+  if (status === "CREATING") return { tone: "amber", label: "Creating" };
+  return { tone: "rose", label: status ? status.charAt(0) + status.slice(1).toLowerCase() : "Unknown" };
+}
+function shortChecksum(value?: string | null): string { return value ? `${value.slice(0, 12)}…${value.slice(-6)}` : "Not yet recorded"; }
+
+export function BackupCards({
+  backups,
+  loading = false,
+  error = false,
+  busy = false,
+  onRestore,
+}: {
+  backups: Backup[];
+  loading?: boolean;
+  error?: boolean;
+  busy?: boolean;
+  onRestore: (backup: Backup) => void;
+}) {
+  return (
+    <MobileCardList label="Backups as cards">
+      {loading ? (
+        <MobileCardState state="loading" message="Loading backups…" />
+      ) : error ? (
+        <MobileCardState state="error" message="Backups could not be loaded." />
+      ) : !backups.length ? (
+        <MobileCardState state="empty" message="No backups yet. Create your first backup." />
+      ) : backups.map((backup) => {
+        const status = statusBadge(backup.status);
+        return (
+          <MobileCard
+            key={backup.id}
+            title={backup.fileName}
+            subtitle={backup.type}
+            badge={<MobileBadge tone={status.tone}>{status.label}</MobileBadge>}
+            fields={[
+              { label: "Size", value: size(backup.sizeBytes) },
+              { label: "Created", value: new Date(backup.createdAt).toLocaleString() },
+              { label: "Administrator", value: backup.administrator ?? backup.createdById },
+              { label: "Checksum", value: shortChecksum(backup.checksumSha256), breakAll: true },
+              { label: "Verification", value: backup.checksumSha256 ? "Checksum recorded" : "Pending verification" },
+            ]}
+            actions={backup.status === "COMPLETED" ? (
+              <div className="flex w-full flex-wrap justify-end gap-2">
+                <a
+                  href={`/api/backups/${backup.id}/download`}
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[0.65rem] border border-slate-300 px-3 text-[11px] font-bold text-slate-700 transition hover:bg-slate-50"
+                >
+                  <Download className="h-4 w-4" />Download
+                </a>
+                <button
+                  type="button"
+                  onClick={() => onRestore(backup)}
+                  disabled={busy}
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[0.65rem] border border-rose-200 px-3 text-[11px] font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                >
+                  <RotateCcw className="h-4 w-4" />Restore
+                </button>
+              </div>
+            ) : undefined}
+          />
+        );
+      })}
+    </MobileCardList>
+  );
+}
 
 export function BackupList() {
   const queryClient = useQueryClient();
@@ -38,7 +107,15 @@ export function BackupList() {
     <div className="mx-auto max-w-6xl space-y-5 px-1 py-2">
       <PageHeader eyebrow="Resilience" title="Backup & Restore" description="Protected logical MySQL snapshots with checksum verification, safety backups and guarded restoration." actions={<button type="button" onClick={() => setConfirming(true)} className="header-action-primary"><DatabaseBackup className="h-4 w-4" />Create backup now</button>} meta={<><span>{backups.filter((b) => b.status === "COMPLETED").length.toLocaleString()} completed</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Protected server storage</span></>} />
       <div className="grid gap-4 sm:grid-cols-3"><div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">Backups</p><p className="mt-2 text-[2rem] font-semibold leading-none tracking-[-0.04em]">{backups.filter((b) => b.status === "COMPLETED").length}</p></div><div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">Storage protected</p><p className="mt-2 flex items-center gap-2 text-lg font-semibold"><ShieldCheck className="h-5 w-5 text-emerald-700" />Server-side only</p></div><div className="premium-card p-4"><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">Total backup size</p><p className="mt-2 text-[2rem] font-semibold leading-none tracking-[-0.04em]">{size(backups.reduce((sum, b) => sum + (b.sizeBytes ?? 0), 0))}</p></div></div>
-      <div className="executive-table-wrap">
+      <BackupCards
+        backups={backups}
+        loading={query.isLoading}
+        error={query.isError}
+        busy={busy}
+        onRestore={(backup) => { setRestoreFor(backup); setRestorePhrase(""); }}
+      />
+
+      <div className="executive-table-wrap hidden 2xl:block">
         <table className="executive-table min-w-[1100px]">
           <thead><tr><th className="p-3 text-left">Backup filename</th><th className="p-3 text-left">Date &amp; time</th><th className="p-3 text-left">Size</th><th className="p-3 text-left">Status</th><th className="p-3 text-left">Administrator</th><th className="p-3 text-right">Actions</th></tr></thead>
           <tbody className="divide-y divide-slate-100">

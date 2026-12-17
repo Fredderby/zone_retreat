@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, BookUser, CalendarDays, CheckCircle2, ClipboardList, Flame, Hash, HeartHandshake, LoaderCircle, MessageSquare, Pencil, Search, Sparkles, Trash2, User, Users, X } from "lucide-react";
 import { toast } from "sonner";
+import { MobileBadge, MobileCard, MobileCardList, MobileCardState } from "@/components/features/common/mobile-cards";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/features/dashboard/stat-card";
 import { HEADCOUNT_CATEGORIES, HEADCOUNT_MESSAGES, headcountMessageById, type HeadcountCategory } from "@/lib/headcount-data";
@@ -25,6 +26,72 @@ const emptyCounts = { male: "", female: "", altarMale: "", altarFemale: "" };
 
 function FieldLabel({ icon: Icon, label }: { icon: typeof User; label: string }) {
   return <span className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500"><span className="flex h-5 w-5 items-center justify-center rounded-md bg-sky-50 text-sky-600"><Icon className="h-3 w-3" /></span>{label}<span className="text-red-500" aria-hidden="true">*</span></span>;
+}
+
+function dayInitials(dayLabel: string): string {
+  const match = dayLabel.match(/\d+/);
+  return match ? `D${match[0]}` : dayLabel.slice(0, 2).toUpperCase() || "H";
+}
+
+export function HeadcountCards({
+  rows,
+  singular,
+  canWrite,
+  loading = false,
+  error = false,
+  onEdit,
+  onDelete,
+}: {
+  rows: Entry[];
+  singular: string;
+  canWrite: boolean;
+  loading?: boolean;
+  error?: boolean;
+  onEdit: (row: Entry) => void;
+  onDelete: (row: Entry) => void;
+}) {
+  return (
+    <MobileCardList label={`${singular} headcount entries as cards`}>
+      {loading ? (
+        <MobileCardState state="loading" message="Loading headcount…" />
+      ) : error ? (
+        <MobileCardState state="error" message="Headcount could not be loaded." />
+      ) : !rows.length ? (
+        <MobileCardState state="empty" message={`No ${singular} Headcount entries yet. Record the first message above.`} />
+      ) : rows.map((row) => {
+        const total = row.maleCount + row.femaleCount;
+        const altarTotal = row.altarCallMale + row.altarCallFemale;
+        return (
+          <MobileCard
+            key={row.id}
+            title={row.message}
+            subtitle={`${row.session} · ${row.messageNumber}`}
+            initials={dayInitials(row.dayLabel)}
+            badge={<MobileBadge tone="blue">{row.dayLabel}</MobileBadge>}
+            fields={[
+              { label: `${singular} M`, value: row.maleCount.toLocaleString() },
+              { label: `${singular} F`, value: row.femaleCount.toLocaleString() },
+              { label: "Total", value: <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-bold tabular-nums text-white">{total.toLocaleString()}</span> },
+              { label: "Altar M", value: row.altarCallMale.toLocaleString() },
+              { label: "Altar F", value: row.altarCallFemale.toLocaleString() },
+              { label: "Altar total", value: <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-700">{altarTotal.toLocaleString()}</span> },
+              { label: "Striking testimony", value: row.strikingTestimony ? <span className="inline-flex items-start gap-1.5"><Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-500" aria-hidden="true" />{row.strikingTestimony}</span> : <span className="text-slate-400">—</span>, breakAll: true },
+            ]}
+            actions={canWrite ? (
+              <>
+                <button type="button" onClick={() => onEdit(row)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 py-2 text-xs font-bold text-sky-700 shadow-sm transition hover:bg-sky-50">
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />Edit
+                </button>
+                <button type="button" onClick={() => onDelete(row)} aria-label={`Delete ${row.message}`} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-bold text-red-700 shadow-sm transition hover:bg-red-50">
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </>
+            ) : undefined}
+          />
+        );
+      })}
+    </MobileCardList>
+  );
 }
 
 export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
@@ -238,7 +305,17 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
         </div>
       </div>
 
-      <div className="executive-table-wrap">
+      <HeadcountCards
+        rows={rows}
+        singular={singular}
+        canWrite={canWrite}
+        loading={query.isLoading}
+        error={query.isError}
+        onEdit={startEdit}
+        onDelete={setDeleteTarget}
+      />
+
+      <div className="executive-table-wrap hidden 2xl:block">
         <table className="executive-table min-w-[1080px]">
           <thead><tr>
             <th className="p-3 text-left" scope="col">Day</th>

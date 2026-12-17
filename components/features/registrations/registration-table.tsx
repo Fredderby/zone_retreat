@@ -8,6 +8,7 @@ import { queryKeys } from "@/lib/query/keys";
 import { ArrowDown, ArrowUp, ArrowUpDown, BookUser, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, LoaderCircle, Search, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/features/dashboard/stat-card";
+import { MobileRegistrationCards } from "./mobile-registration-cards";
 
 type RegistrationRow = { [key: string]: string | number | boolean | null };
 type FilterOptions = { regions: string[]; districts: string[]; assemblies: string[]; ageGroups: string[]; churchStatuses: string[] };
@@ -136,6 +137,7 @@ export function RegistrationTable() {
   const order = current.order ?? "asc";
   function apiSortKey(key: string): string { return key === "fullNameRaw" ? "fullName" : key === "contactRaw" ? "contactNumber" : key === "regionGroupRaw" ? "regionGroup" : key; }
   function toggleSort(sort: string) { const p = new URLSearchParams(searchParams.toString()); p.set("sort", sort); p.set("order", activeSort === sort && order === "asc" ? "desc" : "asc"); replaceWith(p); }
+  function setSort(sort: string) { const p = new URLSearchParams(searchParams.toString()); p.set("sort", sort); p.set("order", "asc"); replaceWith(p); }
   function goToPage(nextPage: number) { const safe = Math.max(1, Math.min(pageCount, nextPage)); setParam("page", String(safe), false); }
   function setPageSize(value: string) { setParam("pageSize", value); }
 
@@ -167,7 +169,17 @@ export function RegistrationTable() {
         </div>
       </div>
 
-      <div className="executive-table-wrap">
+      <MobileRegistrationCards
+        rows={rows}
+        sort={activeSort}
+        order={order}
+        onSort={setSort}
+        onToggleOrder={() => toggleSort(activeSort)}
+        loading={query.isLoading}
+        error={query.isError}
+      />
+
+      <div className="executive-table-wrap hidden 2xl:block">
         <table className="executive-table min-w-[980px]">
           <thead><tr>{columns.map(([key, label]) => { const sortKey = apiSortKey(key); const active = activeSort === sortKey; return <th key={key} className="p-3 text-left" scope="col" aria-sort={active ? order === "asc" ? "ascending" : "descending" : "none"}><button type="button" onClick={() => toggleSort(sortKey)} className="inline-flex min-h-11 items-center gap-1.5 hover:text-slate-900">{label}<SortIcon active={active} order={order} /></button></th>; })}<th className="p-3 text-right" scope="col">Actions</th></tr></thead>
           <tbody className="divide-y divide-slate-100">

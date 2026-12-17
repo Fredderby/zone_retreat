@@ -6,6 +6,7 @@ import { BadgeCheck, CheckCircle2, ChevronLeft, ChevronRight, ChevronsLeft, Chev
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/features/dashboard/stat-card";
+import { MobileBadge, MobileCard, MobileCardList, MobileCardState, type BadgeTone } from "@/components/features/common/mobile-cards";
 import { invalidateFor, queryKeys } from "@/lib/query/keys";
 
 export type VerificationRow = {
@@ -32,6 +33,67 @@ function genderTone(value: string): string {
   if (value === "Female") return "border border-rose-200 bg-rose-50 text-rose-700";
   if (value === "Other") return "border border-violet-200 bg-violet-50 text-violet-700";
   return "border border-slate-200 bg-slate-50 text-slate-600";
+}
+function genderBadgeTone(value: string): BadgeTone {
+  if (value === "Male") return "blue";
+  if (value === "Female") return "rose";
+  if (value === "Other") return "violet";
+  return "slate";
+}
+
+export function VerificationCards({
+  rows,
+  verificationLocked = false,
+  canReverse = false,
+  onConfirm,
+  onReverse,
+  loading = false,
+  error = false,
+}: {
+  rows: VerificationRow[];
+  verificationLocked?: boolean;
+  canReverse?: boolean;
+  onConfirm: (row: VerificationRow) => void;
+  onReverse: (row: VerificationRow) => void;
+  loading?: boolean;
+  error?: boolean;
+}) {
+  return (
+    <MobileCardList label="Verification records as cards">
+      {loading ? <MobileCardState state="loading" message="Loading verification records…" /> : error ? <MobileCardState state="error" message="Verification records could not be loaded." /> : !rows.length ? <MobileCardState state="empty" message="No matching participants." /> : rows.map((row) => {
+        const name = cell(row.fullNameRaw, "Unnamed participant");
+        const verified = row.verificationStatus === "VERIFIED";
+        const gender = formatGender(row.gender);
+        return (
+          <MobileCard
+            key={row.id}
+            title={name}
+            subtitle={cell(row.registrationCode, row.id)}
+            initials={initials(name)}
+            badge={<MobileBadge tone={verified ? "emerald" : "amber"}>{verified ? "Verified" : "Pending"}</MobileBadge>}
+            fields={[
+              { label: "Gender", value: <MobileBadge tone={genderBadgeTone(gender)}>{gender}</MobileBadge> },
+              { label: "Contact", value: cell(row.contactRaw), breakAll: true },
+              { label: "Group", value: cell(row.regionGroupRaw) },
+              { label: "Verified at", value: row.verifiedAt ? new Date(row.verifiedAt).toLocaleString() : "—" },
+              { label: "Verifier", value: cell(row.verifiedBy), breakAll: true },
+            ]}
+            actions={verificationLocked ? (
+              <button type="button" disabled aria-disabled="true" title="Verification is locked by the Super Admin" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700 opacity-70"><Lock className="h-3.5 w-3.5" />Locked</button>
+            ) : verified ? (
+              canReverse ? (
+                <button type="button" onClick={() => onReverse(row)} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-800 transition hover:bg-red-50"><RotateCcw className="h-3.5 w-3.5" />Reverse</button>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-4 w-4" />Verified</span>
+              )
+            ) : (
+              <button type="button" onClick={() => onConfirm(row)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-green-700 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-green-800">Verify</button>
+            )}
+          />
+        );
+      })}
+    </MobileCardList>
+  );
 }
 
 export function VerificationTable({ compact = false, canReverse = false, onToggleCompact }: { compact?: boolean; canReverse?: boolean; onToggleCompact?: () => void }) {
@@ -114,7 +176,17 @@ export function VerificationTable({ compact = false, canReverse = false, onToggl
         </div>
       </div>
 
-      <div className="executive-table-wrap">
+      <VerificationCards
+        rows={rows}
+        verificationLocked={verificationLocked}
+        canReverse={canReverse}
+        onConfirm={(row) => setConfirming(row)}
+        onReverse={(row) => { setReversing(row); setReason(""); }}
+        loading={query.isLoading && rows.length === 0}
+        error={query.isError && rows.length === 0}
+      />
+
+      <div className="executive-table-wrap hidden 2xl:block">
         <table className={`executive-table ${compact ? "min-w-[640px]" : "min-w-[980px]"}`}>
           <thead><tr>
             <th className="p-3 text-left" scope="col">Full name</th>

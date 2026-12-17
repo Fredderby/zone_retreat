@@ -5,9 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronsLeft, ChevronsRight, ChevronLeft, ChevronRight, Eye, LoaderCircle, RefreshCw, ScrollText, Search, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/features/dashboard/stat-card";
+import { MobileBadge, MobileCard, MobileCardList, MobileCardState } from "@/components/features/common/mobile-cards";
 import { queryKeys } from "@/lib/query/keys";
 
-type AuditRow = { id: string; user: string; action: string; entityType: string; entityId: string | null; createdAt: string; details: unknown; ip: string | null };
+export type AuditRow = { id: string; user: string; action: string; entityType: string; entityId: string | null; createdAt: string; details: unknown; ip: string | null };
 type AuditResponse = { rows: AuditRow[]; total: number; page?: number; pageSize?: number; filters?: { actions: string[]; entityTypes: string[] } };
 
 const ACTION_LABELS: Record<string, string> = {
@@ -174,6 +175,46 @@ function formatDate(value: string): string {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
+export function AuditCards({
+  rows,
+  onViewDetails,
+  loading = false,
+  error = false,
+}: {
+  rows: AuditRow[];
+  onViewDetails: (row: AuditRow) => void;
+  loading?: boolean;
+  error?: boolean;
+}) {
+  return (
+    <MobileCardList label="Audit events as cards">
+      {loading ? <MobileCardState state="loading" message="Loading audit events…" /> : error ? <MobileCardState state="error" message="Audit log could not be loaded." /> : !rows.length ? <MobileCardState state="empty" message="No audit events match." /> : rows.map((row) => {
+        const actionLabel = ACTION_LABELS[row.action] ?? humanizeIdentifier(row.action);
+        const entityLabel = ENTITY_LABELS[row.entityType] ?? humanizeIdentifier(row.entityType);
+        const entries = detailEntries(row.details);
+        const preview = entries.slice(0, 2).map(([label, value]) => `${label}: ${value}`).join(" · ");
+        return (
+          <MobileCard
+            key={row.id}
+            title={actionLabel}
+            subtitle={formatDate(row.createdAt)}
+            initials={(row.user || "S").trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "S"}
+            badge={<MobileBadge tone="blue">{entityLabel}</MobileBadge>}
+            fields={[
+              { label: "User", value: row.user.trim() || "—", breakAll: true },
+              { label: "When", value: formatDate(row.createdAt) },
+              { label: "Record", value: row.entityId ? `${entityLabel} · ${row.entityId}` : entityLabel, breakAll: true },
+              { label: "Summary", value: summaryFor(row) },
+              ...(preview ? [{ label: "Details", value: preview }] : []),
+            ]}
+            actions={<button type="button" onClick={() => onViewDetails(row)} className="inline-flex min-h-11 items-center rounded-lg border border-sky-200 bg-white px-3 text-xs font-semibold text-blue-700 transition hover:bg-sky-50 active:bg-sky-100"><Eye className="mr-1.5 h-3.5 w-3.5" />View details</button>}
+          />
+        );
+      })}
+    </MobileCardList>
+  );
+}
+
 export function AuditTable() {
   const [q, setQ] = useState("");
   const [action, setAction] = useState("");
@@ -219,7 +260,14 @@ export function AuditTable() {
         </div>
       </div>
 
-      <div className="executive-table-wrap">
+      <AuditCards
+        rows={data.rows}
+        onViewDetails={(row) => setSelected(row)}
+        loading={query.isLoading && data.rows.length === 0}
+        error={query.isError && data.rows.length === 0}
+      />
+
+      <div className="executive-table-wrap hidden 2xl:block">
         <table className="executive-table min-w-[980px]">
           <thead><tr><th className="p-3 text-left" scope="col">Date</th><th className="p-3 text-left" scope="col">User</th><th className="p-3 text-left" scope="col">Activity</th><th className="p-3 text-left" scope="col">Record</th><th className="p-3 text-left" scope="col">Summary</th><th className="p-3 text-right" scope="col">View</th></tr></thead>
           <tbody className="divide-y divide-slate-100">
