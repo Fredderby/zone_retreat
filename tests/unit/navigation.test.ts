@@ -4,7 +4,8 @@ import { findActiveNavigation, initials, navGroups, navItems, visibleNavigationG
 describe("grouped navigation", () => {
   it("keeps the approved five groups and adds import/review/audit destinations", () => {
     expect(navGroups.map((group) => group.name)).toEqual(["Overview", "Registrations", "Insights", "Welfare", "Administration"]);
-    expect(navItems.map((item) => item.href)).toEqual(expect.arrayContaining(["/dashboard", "/registrations", "/import", "/import/review", "/analytics", "/verification", "/special-diet", "/backups", "/users", "/audit", "/settings"]));
+    expect(navItems.map((item) => item.href)).toEqual(expect.arrayContaining(["/dashboard", "/registrations", "/import", "/import/review", "/analytics", "/reports", "/verification", "/special-diet", "/backups", "/users", "/audit", "/settings"]));
+    expect(findActiveNavigation("/reports", navGroups)?.item.name).toBe("Report");
   });
 
   it("filters by permission and removes empty groups", () => {

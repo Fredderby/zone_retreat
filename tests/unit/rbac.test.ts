@@ -11,6 +11,7 @@ describe("PERMISSIONS", () => {
       "import:write",
       "analytics:read",
       "analytics:export",
+      "reports:read",
       "verification:read",
       "verification:write",
       "verification:reverse",
@@ -32,6 +33,9 @@ describe("PERMISSIONS", () => {
   });
 
   it("lets a registration officer verify but not manage backups", () => {
+    expect(PERMISSIONS.ADMIN).toContain("reports:read");
+    expect(PERMISSIONS.REGISTRATION_OFFICER).toContain("reports:read");
+    expect(PERMISSIONS.VERIFIER).not.toContain("reports:read");
     expect(PERMISSIONS.REGISTRATION_OFFICER).toContain("verification:write");
     expect(PERMISSIONS.REGISTRATION_OFFICER).toContain("registrations:read");
     expect(PERMISSIONS.REGISTRATION_OFFICER).toContain("registrations:create");

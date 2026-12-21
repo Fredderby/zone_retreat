@@ -1,0 +1,403 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { BadgeCheck, CalendarDays, Clock3, Download, FileText, LayoutGrid, LoaderCircle, ShieldCheck, TrendingDown, TrendingUp, User, Users } from "lucide-react";
+import { HEADCOUNT_CATEGORIES, type HeadcountCategory } from "@/lib/headcount-data";
+import type { AgeGroupStat, DayVerification, HeadcountRange, HeadcountRanges, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
+import { REPORT_CATEGORIES } from "@/lib/reports";
+
+/* Hallmark · genre: modern-minimal · macrostructure: Report · theme: project-blue · enrichment: none · contrast: pass (40–41) · responsive: pass (34, 49–53) */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R4 V4 */
+
+type ReportData = {
+  generatedAt: string;
+  date: string;
+  registeredTotal: number;
+  verified: VerifiedSummary;
+  dayVerified: DayVerification;
+  heatmap: VerificationHeatmap;
+  headcountRanges: HeadcountRanges;
+  ageGroups: AgeGroupStat[];
+};
+
+const CATEGORY_STYLE: Record<HeadcountCategory, { bar: string; text: string; chip: string; glow: string }> = {
+  ADULT: { bar: "from-sky-400 to-blue-600", text: "text-sky-700", chip: "border-sky-200 bg-sky-50 text-sky-700", glow: "from-sky-400/20" },
+  YOUTH: { bar: "from-emerald-400 to-teal-600", text: "text-emerald-700", chip: "border-emerald-200 bg-emerald-50 text-emerald-700", glow: "from-emerald-400/20" },
+  CHILDREN: { bar: "from-amber-400 to-orange-600", text: "text-amber-700", chip: "border-amber-200 bg-amber-50 text-amber-700", glow: "from-amber-400/20" },
+  CAMPUS: { bar: "from-violet-400 to-purple-600", text: "text-violet-700", chip: "border-violet-200 bg-violet-50 text-violet-700", glow: "from-violet-400/20" },
+};
+
+function localDateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function formatLongDate(key: string): string {
+  const date = new Date(`${key}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return key;
+  return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "long", year: "numeric" }).format(date);
+}
+
+function formatShortDate(key: string): string {
+  const date = new Date(`${key}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return key;
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(date);
+}
+
+function formatGenerated(iso: string | undefined): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
+}
+
+function share(part: number, total: number): number {
+  return total ? Math.round((part / total) * 1000) / 10 : 0;
+}
+
+function heatCellStyle(count: number, max: number): React.CSSProperties {
+  if (!count) return { backgroundColor: "var(--muted)", color: "#94a3b8" };
+  const ratio = max ? count / max : 0;
+  const strength = Math.round(18 + ratio * 74);
+  return {
+    backgroundColor: `color-mix(in srgb, var(--secondary) ${strength}%, white)`,
+    color: ratio > 0.55 ? "#ffffff" : "#0b1f3a",
+  };
+}
+
+function SectionHeading({ id, icon: Icon, title, hint }: { id: string; icon: typeof BadgeCheck; title: string; hint: string }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-2 px-1">
+      <div>
+        <h2 id={id} className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
+          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm" aria-hidden="true"><Icon className="h-3.5 w-3.5" /></span>
+          {title}
+        </h2>
+        <p className="mt-1 pl-8 text-[11px] text-slate-400">{hint}</p>
+      </div>
+    </div>
+  );
+}
+
+function MaleFemaleTiles({ male, female, total }: { male: number; female: number; total: number }) {
+  const malePct = share(male, total);
+  const femalePct = share(female, total);
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <div className="rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50/80 to-white p-3">
+        <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-blue-600"><User className="h-3 w-3" aria-hidden="true" />Male</p>
+        <p className="mt-1.5 flex items-baseline gap-1.5"><span className="text-[1.45rem] font-black leading-none tabular-nums text-slate-950">{male.toLocaleString()}</span><span className="text-[10px] font-bold text-blue-500">{malePct}%</span></p>
+        <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-blue-100" aria-hidden="true"><div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-blue-600" style={{ width: `${malePct}%` }} /></div>
+      </div>
+      <div className="rounded-xl border border-rose-100 bg-gradient-to-br from-rose-50/80 to-white p-3">
+        <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-rose-600"><User className="h-3 w-3" aria-hidden="true" />Female</p>
+        <p className="mt-1.5 flex items-baseline gap-1.5"><span className="text-[1.45rem] font-black leading-none tabular-nums text-slate-950">{female.toLocaleString()}</span><span className="text-[10px] font-bold text-rose-500">{femalePct}%</span></p>
+        <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-rose-100" aria-hidden="true"><div className="h-full rounded-full bg-gradient-to-r from-rose-400 to-rose-500" style={{ width: `${femalePct}%` }} /></div>
+      </div>
+    </div>
+  );
+}
+
+type HeadcountChartRow = { name: string; min: number; max: number; minDate: string; maxDate: string; hasData: boolean };
+
+function HeadcountTooltip({ active, payload, label }: { active?: boolean; payload?: { payload?: HeadcountChartRow }[]; label?: string | number }) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
+  return (
+    <div className="rounded-xl border border-[var(--border)] bg-white px-4 py-3 shadow-[0_20px_40px_-20px_rgba(15,23,42,.35)]">
+      <p className="text-[11px] font-bold text-slate-900">{label}</p>
+      <p className="mt-1 text-[11px] text-slate-500">Min: <strong className="tabular-nums text-slate-900">{row.min.toLocaleString()}</strong> <span className="text-slate-400">({formatShortDate(row.minDate)})</span></p>
+      <p className="mt-0.5 text-[11px] text-slate-500">Max: <strong className="tabular-nums text-slate-900">{row.max.toLocaleString()}</strong> <span className="text-slate-400">({formatShortDate(row.maxDate)})</span></p>
+    </div>
+  );
+}
+
+function EmptyPanel({ message }: { message: string }) {
+  return (
+    <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border)] bg-slate-50/60 px-4 py-8 text-center">
+      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-slate-400 shadow-sm" aria-hidden="true"><FileText className="h-4 w-4" /></span>
+      <p className="max-w-sm text-xs font-medium leading-relaxed text-slate-500">{message}</p>
+    </div>
+  );
+}
+
+function ReportSkeleton() {
+  return (
+    <div className="space-y-4" role="status" aria-label="Loading report">
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="h-64 animate-pulse rounded-[1.4rem] bg-slate-100 lg:col-span-2" />
+        <div className="h-64 animate-pulse rounded-[1.4rem] bg-slate-100" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => <div key={i} className="h-36 animate-pulse rounded-[1.2rem] bg-slate-100" />)}
+      </div>
+      <div className="h-72 animate-pulse rounded-[1.4rem] bg-slate-100" />
+      <div className="grid gap-4 xl:grid-cols-5">
+        <div className="h-80 animate-pulse rounded-[1.4rem] bg-slate-100 xl:col-span-3" />
+        <div className="h-80 animate-pulse rounded-[1.4rem] bg-slate-100 xl:col-span-2" />
+      </div>
+    </div>
+  );
+}
+
+export function ReportClient() {
+  const [date, setDate] = useState<string>(() => localDateKey(new Date()));
+  const query = useQuery({
+    queryKey: ["reports", date],
+    queryFn: async () => {
+      const response = await fetch(`/api/reports?date=${encodeURIComponent(date)}`);
+      if (!response.ok) throw new Error("Could not load report");
+      return response.json() as Promise<ReportData>;
+    },
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    placeholderData: (previous) => previous,
+  });
+  const report = query.data;
+  const effectiveDate = date || report?.date || localDateKey(new Date());
+  const verified = report?.verified ?? { total: 0, male: 0, female: 0, byCategory: { ADULT: { total: 0, male: 0, female: 0 }, YOUTH: { total: 0, male: 0, female: 0 }, CHILDREN: { total: 0, male: 0, female: 0 }, CAMPUS: { total: 0, male: 0, female: 0 } } };
+  const dayVerified = report?.dayVerified ?? { date: effectiveDate, total: 0, male: 0, female: 0 };
+  const heatmap = report?.heatmap ?? { days: [], dayTotals: {}, groups: [], maxCell: 0 };
+  const ageGroups = report?.ageGroups ?? [];
+  const registeredTotal = report?.registeredTotal ?? 0;
+  const verifiedPct = share(verified.total, registeredTotal);
+  const categoryLabel = (key: HeadcountCategory) => HEADCOUNT_CATEGORIES.find((entry) => entry.key === key)?.singular ?? key;
+
+  const headcountData = useMemo<HeadcountChartRow[]>(() => REPORT_CATEGORIES.map((key) => {
+    const range: HeadcountRange = report?.headcountRanges?.[key] ?? null;
+    return { name: categoryLabel(key), min: range?.min ?? 0, max: range?.max ?? 0, minDate: range?.minDate ?? "", maxDate: range?.maxDate ?? "", hasData: Boolean(range) };
+  }), [report?.headcountRanges]);
+  const hasHeadcount = headcountData.some((row) => row.hasData);
+  const maxAgeCount = Math.max(1, ...ageGroups.map((group) => group.count));
+
+  return (
+    <div className="report-page mx-auto max-w-[1400px] space-y-5 px-1 py-2 print:max-w-none print:space-y-4 print:px-0 print:py-0">
+      <section className="report-avoid-break relative overflow-hidden rounded-[1.5rem] border border-[var(--border)] bg-gradient-to-br from-[#0b1f3a] via-[#123a70] to-[#1d4ed8] p-5 text-white shadow-[0_32px_80px_-42px_rgba(11,31,58,.85)] sm:p-7">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.14] [background-image:linear-gradient(rgba(255,255,255,.45)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.45)_1px,transparent_1px)] [background-size:40px_40px] [mask-image:linear-gradient(to_bottom_right,black,transparent_75%)]" />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-sky-400/25 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-cyan-300/15 blur-3xl" />
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-sky-200"><span className="h-1.5 w-1.5 rounded-full bg-sky-300 shadow-[0_0_10px_rgba(125,211,252,.8)]" aria-hidden="true" />Executive report</p>
+            <h1 className="mt-2 text-[1.9rem] font-semibold leading-[1.05] tracking-[-0.04em] [overflow-wrap:anywhere] sm:text-[2.5rem]">December 2026 Retreat</h1>
+            <p className="mt-2.5 max-w-2xl text-[13px] leading-relaxed text-sky-100/80">Verification performance, daily attendance movement and headcount ranges across every category.</p>
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-medium text-sky-100/70">
+              <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />Report day: <strong className="font-semibold text-white">{formatLongDate(effectiveDate)}</strong></span>
+              <span className="hidden h-1 w-1 rounded-full bg-sky-200/50 sm:block" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />Generated {formatGenerated(report?.generatedAt)}</span>
+              <span className="hidden h-1 w-1 rounded-full bg-sky-200/50 sm:block" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5"><span className={`h-1.5 w-1.5 rounded-full bg-emerald-300 ${query.isFetching ? "animate-pulse" : ""}`} aria-hidden="true" />{query.isFetching ? "Updating" : "Live records"}</span>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end print:hidden">
+            <label className="block">
+              <span className="mb-1 block text-[9px] font-bold uppercase tracking-[0.14em] text-sky-200/80">Report day</span>
+              <input type="date" value={effectiveDate} onChange={(event) => { if (event.target.value) setDate(event.target.value); }} className="h-11 w-full rounded-xl border border-white/20 bg-white/10 px-3 text-sm font-semibold text-white outline-none backdrop-blur transition focus:border-white/60 focus:ring-4 focus:ring-white/10 [color-scheme:dark] sm:w-auto" />
+            </label>
+            <button type="button" onClick={() => window.print()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-bold text-[#0b1f3a] shadow-[0_18px_38px_-18px_rgba(0,0,0,.7)] transition hover:bg-sky-50 active:translate-y-px"><Download className="h-4 w-4" aria-hidden="true" />Export PDF</button>
+          </div>
+        </div>
+      </section>
+
+      {query.isError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">Report could not be loaded. Check your connection and try again.</div>}
+
+      {query.isLoading && !report ? <ReportSkeleton /> : (
+        <>
+          <section aria-labelledby="report-verification-heading" className="space-y-3">
+            <SectionHeading id="report-verification-heading" icon={BadgeCheck} title="Verification performance" hint="Confirmed attendees overall, by category and for the selected day" />
+            <div className="grid gap-4 lg:grid-cols-3">
+              <article className="report-avoid-break premium-card relative overflow-hidden p-5 sm:p-6 lg:col-span-2">
+                <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-sky-400 via-blue-600 to-cyan-400" />
+                <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-sky-400/10 blur-3xl" />
+                <div className="relative flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Total verified</p>
+                    <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="text-[3rem] font-black leading-none tracking-[-0.05em] tabular-nums text-slate-950 sm:text-[3.6rem]">{verified.total.toLocaleString()}</span>
+                      <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">{verifiedPct}% of registered</span>
+                    </p>
+                    <p className="mt-2 text-xs text-slate-500">{registeredTotal.toLocaleString()} total registrations on record</p>
+                  </div>
+                  <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[1rem] bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-[0_16px_30px_-14px_rgba(37,99,235,.7)]"><BadgeCheck className="h-5 w-5" /></span>
+                </div>
+                <div className="relative mt-5"><MaleFemaleTiles male={verified.male} female={verified.female} total={verified.total} /></div>
+              </article>
+
+              <article className="report-avoid-break premium-card relative overflow-hidden p-5 sm:p-6">
+                <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-emerald-400 via-teal-500 to-sky-400" />
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Verified on selected day</p>
+                    <p className="mt-2.5 text-[2.6rem] font-black leading-none tracking-[-0.05em] tabular-nums text-slate-950">{dayVerified.total.toLocaleString()}</p>
+                    <p className="mt-1.5 text-[11px] font-semibold text-slate-500">{formatLongDate(effectiveDate)}</p>
+                  </div>
+                  <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.95rem] bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-[0_16px_30px_-14px_rgba(13,148,136,.7)]"><CalendarDays className="h-5 w-5" /></span>
+                </div>
+                <div className="mt-5"><MaleFemaleTiles male={dayVerified.male} female={dayVerified.female} total={dayVerified.total} /></div>
+              </article>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              {REPORT_CATEGORIES.map((key) => {
+                const totals = verified.byCategory[key];
+                const meta = CATEGORY_STYLE[key];
+                return (
+                  <article key={key} className="report-avoid-break premium-card relative overflow-hidden p-4 sm:p-5">
+                    <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${meta.bar}`} />
+                    <span aria-hidden="true" className={`pointer-events-none absolute -right-12 -top-12 h-28 w-28 rounded-full bg-gradient-to-br ${meta.glow} to-transparent blur-2xl`} />
+                    <div className="relative">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-500 sm:text-[10px]">{categoryLabel(key)} verified</p>
+                        <span className={`hidden h-6 w-6 items-center justify-center rounded-lg border sm:flex ${meta.chip}`} aria-hidden="true"><Users className="h-3 w-3" /></span>
+                      </div>
+                      <p className="mt-2 text-[1.9rem] font-black leading-none tracking-[-0.04em] tabular-nums text-slate-950">{totals.total.toLocaleString()}</p>
+                      <div className="mt-3.5 grid grid-cols-2 gap-2 text-[10px] font-semibold sm:text-[11px]">
+                        <span className="rounded-lg border border-blue-100 bg-blue-50/70 px-2 py-1.5 text-blue-700">Male <strong className="float-right tabular-nums">{totals.male.toLocaleString()}</strong></span>
+                        <span className="rounded-lg border border-rose-100 bg-rose-50/70 px-2 py-1.5 text-rose-700">Female <strong className="float-right tabular-nums">{totals.female.toLocaleString()}</strong></span>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="report-avoid-break premium-card p-5 sm:p-6" aria-labelledby="report-heatmap-heading">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="report-heatmap-heading" className="flex items-center gap-2 text-[12px] font-semibold tracking-[-0.01em] text-slate-900"><span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-blue-600" aria-hidden="true" />Group breakdown vs daily verification</h2>
+                <p className="mt-1 text-[11px] text-slate-500">Verified attendees by group across every day with verification activity.</p>
+              </div>
+              {heatmap.days.length > 0 && (
+                <div className="flex items-center gap-2 text-[10px] font-semibold text-slate-500" aria-label="Heatmap intensity legend">
+                  <span>Fewer</span>
+                  <span className="flex items-center gap-1" aria-hidden="true">
+                    {[0.15, 0.35, 0.55, 0.75, 1].map((ratio) => <span key={ratio} className="h-3.5 w-5 rounded-[4px] border border-white shadow-sm" style={heatCellStyle(Math.max(1, Math.round(ratio * 8)), 8)} />)}
+                  </span>
+                  <span>More</span>
+                  <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 tabular-nums text-slate-600">peak {heatmap.maxCell}</span>
+                </div>
+              )}
+            </div>
+            {heatmap.days.length === 0 ? (
+              <EmptyPanel message="No verifications recorded yet. Daily group verification activity will appear here as attendees are verified." />
+            ) : (
+              <div className="overflow-x-auto pb-1 print:overflow-visible">
+                <table className="w-full min-w-[560px] border-separate border-spacing-1 text-[11px]" aria-label="Group by daily verification heatmap">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="rounded-lg bg-slate-50 px-3 py-2 text-left text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">Group</th>
+                      {heatmap.days.map((day) => <th key={day} scope="col" className="rounded-lg bg-slate-50 px-2 py-2 text-center text-[9px] font-bold uppercase tracking-[0.1em] text-slate-500">{formatShortDate(day)}</th>)}
+                      <th scope="col" className="rounded-lg bg-slate-50 px-3 py-2 text-right text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {heatmap.groups.map((group) => (
+                      <tr key={group.name}>
+                        <th scope="row" className="sticky left-0 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-left text-[11px] font-semibold text-slate-800 [overflow-wrap:anywhere]">{group.name}</th>
+                        {heatmap.days.map((day) => {
+                          const count = group.cells[day] ?? 0;
+                          return <td key={day} className="rounded-lg px-2 py-2 text-center text-[11px] font-bold tabular-nums transition-colors" style={heatCellStyle(count, heatmap.maxCell)} title={`${group.name} · ${formatShortDate(day)} · ${count} verified`}>{count || "·"}</td>;
+                        })}
+                        <td className="rounded-lg border border-[var(--border)] bg-slate-50/70 px-3 py-2 text-right text-[11px] font-bold tabular-nums text-slate-900">{group.total.toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td className="rounded-lg bg-[#0b1f3a] px-3 py-2 text-left text-[9px] font-bold uppercase tracking-[0.14em] text-white">All groups</td>
+                      {heatmap.days.map((day) => <td key={day} className="rounded-lg bg-[#0b1f3a] px-2 py-2 text-center text-[11px] font-bold tabular-nums text-white">{heatmap.dayTotals[day] ?? 0}</td>)}
+                      <td className="rounded-lg bg-[#0b1f3a] px-3 py-2 text-right text-[11px] font-bold tabular-nums text-white">{verified.total.toLocaleString()}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+            {heatmap.days.length > 0 && <p className="mt-1 text-[10px] font-medium text-slate-400 sm:hidden print:hidden">Swipe the heatmap sideways to view every day.</p>}
+          </section>
+
+          <section aria-labelledby="report-charts-heading" className="space-y-3">
+            <SectionHeading id="report-charts-heading" icon={LayoutGrid} title="Attendance & demographics" hint="Daily headcount ranges by category and verified attendees by age group" />
+            <div className="grid gap-4 xl:grid-cols-5">
+              <section className="report-avoid-break premium-card p-5 sm:p-6 xl:col-span-3" aria-labelledby="report-headcount-heading">
+                <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <h3 id="report-headcount-heading" className="flex items-center gap-2 text-[12px] font-semibold tracking-[-0.01em] text-slate-900"><span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-blue-600" aria-hidden="true" />Min & max daily headcount by category</h3>
+                    <p className="mt-1 text-[11px] text-slate-500">Minimum and maximum daily attendance totals recorded for each category.</p>
+                  </div>
+                  <div className="flex items-center gap-3 text-[10px] font-semibold text-slate-500">
+                    <span className="inline-flex items-center gap-1.5"><TrendingDown className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />Min</span>
+                    <span className="inline-flex items-center gap-1.5"><TrendingUp className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />Max</span>
+                  </div>
+                </div>
+                {!hasHeadcount ? (
+                  <EmptyPanel message="No headcount entries yet. Min and max daily headcount will appear here once attendance is recorded." />
+                ) : (
+                  <>
+                    <div className="h-72 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={headcountData} margin={{ top: 24, right: 8, left: 0, bottom: 4 }} barGap={4}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                          <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit" }} tickLine={false} axisLine={false} tickMargin={8} />
+                          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit" }} tickLine={false} axisLine={false} width={36} />
+                          <Tooltip content={<HeadcountTooltip />} cursor={{ fill: "rgba(37,99,235,0.05)" }} />
+                          <Bar dataKey="min" name="Min daily headcount" fill="var(--chart-4)" radius={[6, 6, 0, 0]} maxBarSize={42}>
+                            <LabelList dataKey="min" position="top" offset={6} fill="#64748b" fontSize={10} fontWeight={700} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
+                          </Bar>
+                          <Bar dataKey="max" name="Max daily headcount" fill="var(--secondary)" radius={[6, 6, 0, 0]} maxBarSize={42}>
+                            <LabelList dataKey="max" position="top" offset={6} fill="#0b1f3a" fontSize={10} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <p className="mt-2 text-[10px] leading-relaxed text-slate-400">Repeated message numbers for the same category and day are counted once — the entry with the highest recorded total is selected, never summed twice.</p>
+                  </>
+                )}
+              </section>
+
+              <section className="report-avoid-break premium-card p-5 sm:p-6 xl:col-span-2" aria-labelledby="report-age-heading">
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <div>
+                    <h3 id="report-age-heading" className="flex items-center gap-2 text-[12px] font-semibold tracking-[-0.01em] text-slate-900"><span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-blue-600" aria-hidden="true" />Verification by age group</h3>
+                    <p className="mt-1 text-[11px] text-slate-500">Share of verified attendees in each age bracket.</p>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">{verified.total.toLocaleString()} verified</span>
+                </div>
+                {ageGroups.length === 0 ? (
+                  <EmptyPanel message="No verified attendees yet. Age-group distribution will appear once verifications are recorded." />
+                ) : (
+                  <div className="space-y-4">
+                    {ageGroups.map((group) => (
+                      <div key={group.name} className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_auto] items-center gap-3 sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto]">
+                        <span className="truncate text-[11px] font-semibold text-slate-600" title={group.name}>{group.name}</span>
+                        <div className="h-3 overflow-hidden rounded-full bg-slate-100 shadow-inner" aria-hidden="true">
+                          <div className="h-full rounded-full bg-gradient-to-r from-sky-400 via-blue-500 to-blue-600" style={{ width: `${Math.max(2, (group.count / maxAgeCount) * 100)}%` }} />
+                        </div>
+                        <span className="flex min-w-[3.5rem] items-baseline justify-end gap-1.5 text-[11px] tabular-nums">
+                          <strong className="font-bold text-slate-900">{group.count.toLocaleString()}</strong>
+                          <span className="w-10 text-right text-[10px] font-semibold text-slate-400">{group.percent}%</span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="mt-5 rounded-xl border border-[var(--border)] bg-slate-50/60 px-3.5 py-3 text-[10px] leading-relaxed text-slate-500">
+                  <span className="inline-flex items-center gap-1.5 font-bold text-slate-700"><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />Data note</span>{" "}
+                  Counts reflect current verified records only; reversals are removed immediately from every figure on this report.
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <footer className="flex flex-col gap-1 px-1 pb-2 text-[10px] leading-relaxed text-slate-400 print:pb-0">
+            <p>Generated from live registration, verification and headcount records · December 2026 Retreat · {formatGenerated(report?.generatedAt)}</p>
+            <p>Confidential — for internal leadership review.</p>
+          </footer>
+        </>
+      )}
+    </div>
+  );
+}

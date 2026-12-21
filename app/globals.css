@@ -298,3 +298,15 @@
 img, video { max-width: 100%; height: auto; }
 canvas { max-width: 100%; }
 .min-w-0 { min-width: 0; }
+
+/* Executive report print / PDF export: clean A4 pages with vector text and exact colours. */
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  html, body { background: #ffffff !important; background-image: none !important; }
+  aside, header, .print-hide { display: none !important; }
+  main { padding: 0 !important; }
+  .report-page { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+  .report-page * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  .report-avoid-break { break-inside: avoid; page-break-inside: avoid; }
+  .executive-table-wrap { overflow: visible !important; }
+}
