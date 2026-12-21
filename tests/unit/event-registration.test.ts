@@ -13,6 +13,15 @@ describe("event registration", () => {
     expect(eventRegistrationSchema.safeParse({ ...valid, group: "Unknown group" }).success).toBe(false);
   });
 
+  it("does not require a contact number for children below 12 years", () => {
+    const child = { ...valid, ageGroup: "Below 12 years", contact: "" };
+    const parsed = eventRegistrationSchema.parse(child);
+    expect(parsed.contact).toBe("");
+    expect(eventRegistrationToRaw(parsed).contactNumber).toBe("");
+    expect(eventRegistrationSchema.safeParse({ ...child, ageGroup: "12–17 years" }).success).toBe(false);
+    expect(eventRegistrationSchema.safeParse({ ...child, ageGroup: "Below 12 years", contact: "0244000000" }).success).toBe(true);
+  });
+
   it("opens event-point registration from 20 December 2026", () => {
     expect(isEventPointRegistrationOpen(new Date(2026, 11, 19, 23, 59, 59))).toBe(false);
     expect(isEventPointRegistrationOpen(new Date(2026, 11, 20, 0, 0, 0))).toBe(true);
