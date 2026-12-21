@@ -42,9 +42,11 @@ describe("DietCards", () => {
     expect(screen.getByText("Greater Accra")).toBeTruthy();
     expect(screen.getByText("Peanuts")).toBeTruthy();
     expect(screen.getByText("Wheelchair-accessible seating and a helper for the welcome desk")).toBeTruthy();
-    expect(screen.getAllByText("Dietary requirements reported").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Response missing or unclear").length).toBeGreaterThan(0);
-    expect(screen.getByText("No reported dietary requirements")).toBeTruthy();
+    expect(screen.getByText("Food allergies reported")).toBeTruthy();
+    expect(screen.getByText("Response missing or unclear")).toBeTruthy();
+    expect(screen.getByText("No accommodation needs reported")).toBeTruthy();
+    expect(screen.getByText("Special assistance requested")).toBeTruthy();
+    expect(screen.queryByText("No reported dietary requirements")).toBeNull();
     expect(screen.getByRole("button", { name: "View Details" })).toBeTruthy();
   });
 
