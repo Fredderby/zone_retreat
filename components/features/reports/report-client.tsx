@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, Label, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BadgeCheck, CalendarDays, Clock3, Download, FileText, LayoutGrid, LoaderCircle, ShieldCheck, TrendingDown, TrendingUp, User, Users } from "lucide-react";
 import { HEADCOUNT_CATEGORIES, type HeadcountCategory } from "@/lib/headcount-data";
-import type { AgeGroupStat, DayVerification, HeadcountRange, HeadcountRanges, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
+import type { AgeGroupStat, AltarCallBreakdown, DayVerification, HeadcountRange, HeadcountRanges, MembershipBreakdown, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
 import { REPORT_CATEGORIES } from "@/lib/reports";
 
 /* Hallmark · genre: modern-minimal · macrostructure: Report · theme: project-blue · enrichment: none · contrast: pass (40–41) · responsive: pass (34, 49–53) */
@@ -19,6 +19,8 @@ type ReportData = {
   dayVerified: DayVerification;
   heatmap: VerificationHeatmap;
   headcountRanges: HeadcountRanges;
+  altarCall: AltarCallBreakdown;
+  membership: MembershipBreakdown;
   ageGroups: AgeGroupStat[];
 };
 
@@ -114,6 +116,17 @@ function HeadcountTooltip({ active, payload, label }: { active?: boolean; payloa
   );
 }
 
+function DonutCenterLabel({ viewBox, total, caption }: { viewBox?: { cx?: number; cy?: number }; total: number; caption: string }) {
+  const cx = viewBox?.cx ?? 0;
+  const cy = viewBox?.cy ?? 0;
+  return (
+    <g>
+      <text x={cx} y={cy - 6} textAnchor="middle" dominantBaseline="middle" fill="#64748b" fontSize={9} fontWeight={700} letterSpacing="0.12em">{caption}</text>
+      <text x={cx} y={cy + 9} textAnchor="middle" dominantBaseline="middle" fill="#0f172a" fontSize={18} fontWeight={800}>{total.toLocaleString()}</text>
+    </g>
+  );
+}
+
 function EmptyPanel({ message }: { message: string }) {
   return (
     <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border)] bg-slate-50/60 px-4 py-8 text-center">
@@ -134,9 +147,8 @@ function ReportSkeleton() {
         {[0, 1, 2, 3].map((i) => <div key={i} className="h-36 animate-pulse rounded-[1.2rem] bg-slate-100" />)}
       </div>
       <div className="h-72 animate-pulse rounded-[1.4rem] bg-slate-100" />
-      <div className="grid gap-4 xl:grid-cols-5">
-        <div className="h-80 animate-pulse rounded-[1.4rem] bg-slate-100 xl:col-span-3" />
-        <div className="h-80 animate-pulse rounded-[1.4rem] bg-slate-100 xl:col-span-2" />
+      <div className="grid gap-4 xl:grid-cols-2">
+        {[0, 1, 2, 3].map((i) => <div key={i} className="h-80 animate-pulse rounded-[1.4rem] bg-slate-100" />)}
       </div>
     </div>
   );
@@ -162,6 +174,12 @@ export function ReportClient() {
   const dayVerified = report?.dayVerified ?? { date: effectiveDate, total: 0, male: 0, female: 0 };
   const heatmap = report?.heatmap ?? { days: [], dayTotals: {}, groups: [], maxCell: 0 };
   const ageGroups = report?.ageGroups ?? [];
+  const altarCall: AltarCallBreakdown = report?.altarCall ?? { male: 0, female: 0, total: 0, byDay: [], byCategory: { ADULT: { male: 0, female: 0, total: 0 }, YOUTH: { male: 0, female: 0, total: 0 }, CHILDREN: { male: 0, female: 0, total: 0 }, CAMPUS: { male: 0, female: 0, total: 0 } } };
+  const membership: MembershipBreakdown = report?.membership ?? { members: 0, nonMembers: 0, total: 0 };
+  const membershipData = [
+    { name: "Members", value: membership.members, fill: "var(--secondary)" },
+    { name: "Non-Members", value: membership.nonMembers, fill: "var(--color-amber-500)" },
+  ].filter((entry) => entry.value > 0);
   const registeredTotal = report?.registeredTotal ?? 0;
   const verifiedPct = share(verified.total, registeredTotal);
   const categoryLabel = (key: HeadcountCategory) => HEADCOUNT_CATEGORIES.find((entry) => entry.key === key)?.singular ?? key;
@@ -325,9 +343,9 @@ export function ReportClient() {
           </section>
 
           <section aria-labelledby="report-charts-heading" className="space-y-3">
-            <SectionHeading id="report-charts-heading" icon={LayoutGrid} title="Attendance & demographics" hint="Daily headcount ranges by category and verified attendees by age group" />
-            <div className="grid gap-4 xl:grid-cols-5">
-              <section className="report-avoid-break premium-card p-5 sm:p-6 xl:col-span-3" aria-labelledby="report-headcount-heading">
+            <SectionHeading id="report-charts-heading" icon={LayoutGrid} title="Attendance & demographics" hint="Daily headcount ranges, altar call responses, membership split and verified age groups" />
+            <div className="grid gap-4 xl:grid-cols-2">
+              <section className="report-avoid-break premium-card p-5 sm:p-6" aria-labelledby="report-headcount-heading">
                 <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
                   <div>
                     <h3 id="report-headcount-heading" className="flex items-center gap-2 text-[12px] font-semibold tracking-[-0.01em] text-slate-900"><span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-blue-600" aria-hidden="true" />Min & max daily headcount by category</h3>
@@ -363,7 +381,100 @@ export function ReportClient() {
                 )}
               </section>
 
-              <section className="report-avoid-break premium-card p-5 sm:p-6 xl:col-span-2" aria-labelledby="report-age-heading">
+              <section className="report-avoid-break premium-card p-5 sm:p-6" aria-labelledby="report-altar-heading">
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <div>
+                    <h3 id="report-altar-heading" className="flex items-center gap-2 text-[12px] font-semibold tracking-[-0.01em] text-slate-900"><span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-blue-600" aria-hidden="true" />Altar call breakdown</h3>
+                    <p className="mt-1 text-[11px] text-slate-500">Male and female responses recorded across headcount messages.</p>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">{altarCall.total.toLocaleString()} total</span>
+                </div>
+                {altarCall.total === 0 ? (
+                  <EmptyPanel message="No altar call responses recorded yet. Male and female totals will appear here as headcount entries are recorded." />
+                ) : (
+                  <>
+                    <MaleFemaleTiles male={altarCall.male} female={altarCall.female} total={altarCall.total} />
+                    <div className="mt-4 grid grid-cols-2 gap-2.5">
+                      {REPORT_CATEGORIES.map((key) => {
+                        const totals = altarCall.byCategory[key];
+                        return (
+                          <div key={key} className="rounded-xl border border-[var(--border)] bg-slate-50/50 px-3 py-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-slate-500 sm:text-[10px]">{categoryLabel(key)}</span>
+                              <span className="text-[11px] font-bold tabular-nums text-slate-900">{totals.total.toLocaleString()}</span>
+                            </div>
+                            <p className="mt-1 text-[10px] font-medium text-slate-500">Male <strong className="tabular-nums text-blue-700">{totals.male.toLocaleString()}</strong> · Female <strong className="tabular-nums text-rose-600">{totals.female.toLocaleString()}</strong></p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {altarCall.byDay.length > 0 && (
+                      <div className="mt-4">
+                        <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400 sm:text-[10px]">Daily altar calls</p>
+                        <div className="space-y-1.5">
+                          {altarCall.byDay.map((day) => (
+                            <div key={day.date} className="rounded-xl border border-[var(--border)] bg-slate-50/50 px-3 py-2.5">
+                              <div className="flex items-center justify-between gap-3 text-[11px] tabular-nums">
+                                <span className="font-semibold text-slate-600">{formatShortDate(day.date)}</span>
+                                <span className="flex items-center gap-3">
+                                  <span className="text-blue-700">M <strong>{day.male.toLocaleString()}</strong></span>
+                                  <span className="text-rose-600">F <strong>{day.female.toLocaleString()}</strong></span>
+                                  <span className="w-8 text-right font-bold text-slate-900">{day.total.toLocaleString()}</span>
+                                </span>
+                              </div>
+                              <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                                <div className="bg-gradient-to-r from-sky-400 to-blue-600" style={{ width: `${share(day.male, day.total)}%` }} />
+                                <div className="bg-gradient-to-r from-rose-400 to-rose-500" style={{ width: `${share(day.female, day.total)}%` }} />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <p className="mt-3 text-[10px] leading-relaxed text-slate-400">Repeated message numbers for the same category and day are counted once, matching the headcount rule.</p>
+                  </>
+                )}
+              </section>
+
+              <section className="report-avoid-break premium-card p-5 sm:p-6" aria-labelledby="report-membership-heading">
+                <div className="mb-2 flex items-start justify-between gap-3">
+                  <div>
+                    <h3 id="report-membership-heading" className="flex items-center gap-2 text-[12px] font-semibold tracking-[-0.01em] text-slate-900"><span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-blue-600" aria-hidden="true" />Verified Members vs Non-Members</h3>
+                    <p className="mt-1 text-[11px] text-slate-500">All role statuses except Non-Member are grouped as Members.</p>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">{membership.total.toLocaleString()} verified</span>
+                </div>
+                {membership.total === 0 ? (
+                  <EmptyPanel message="No verified attendees yet. The Members vs Non-Members split will appear once verifications are recorded." />
+                ) : (
+                  <>
+                    <div className="h-52 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie data={membershipData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={54} outerRadius={82} paddingAngle={3} isAnimationActive={false}>
+                            {membershipData.map((entry) => <Cell key={entry.name} fill={entry.fill} />)}
+                            <Label position="center" content={(props) => <DonutCenterLabel viewBox={(props as { viewBox?: { cx?: number; cy?: number } }).viewBox} total={membership.total} caption="VERIFIED" />} />
+                          </Pie>
+                          <Tooltip formatter={(value, name) => [Number(value).toLocaleString(), String(name)]} contentStyle={{ borderRadius: 12, border: "1px solid var(--border)", boxShadow: "0 20px 40px -20px rgba(15,23,42,.35)", background: "#ffffff" }} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="mt-3 grid gap-2">
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-slate-50/50 px-3.5 py-2.5">
+                        <span className="flex items-center gap-2 text-[11px] font-semibold text-slate-700"><span className="h-2.5 w-2.5 rounded-full bg-[var(--secondary)]" aria-hidden="true" />Members</span>
+                        <span className="flex items-baseline gap-2 tabular-nums"><strong className="text-sm font-black text-slate-950">{membership.members.toLocaleString()}</strong><span className="text-[10px] font-semibold text-slate-400">{share(membership.members, membership.total)}%</span></span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-slate-50/50 px-3.5 py-2.5">
+                        <span className="flex items-center gap-2 text-[11px] font-semibold text-slate-700"><span className="h-2.5 w-2.5 rounded-full bg-amber-500" aria-hidden="true" />Non-Members</span>
+                        <span className="flex items-baseline gap-2 tabular-nums"><strong className="text-sm font-black text-slate-950">{membership.nonMembers.toLocaleString()}</strong><span className="text-[10px] font-semibold text-slate-400">{share(membership.nonMembers, membership.total)}%</span></span>
+                      </div>
+                    </div>
+                    <p className="mt-3 text-[10px] leading-relaxed text-slate-400">Members include every department/role (Member, Choristor, Usher, Pastor, etc.); only explicit Non-Member entries are shown separately.</p>
+                  </>
+                )}
+              </section>
+
+              <section className="report-avoid-break premium-card p-5 sm:p-6" aria-labelledby="report-age-heading">
                 <div className="mb-4 flex items-start justify-between gap-3">
                   <div>
                     <h3 id="report-age-heading" className="flex items-center gap-2 text-[12px] font-semibold tracking-[-0.01em] text-slate-900"><span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-blue-600" aria-hidden="true" />Verification by age group</h3>

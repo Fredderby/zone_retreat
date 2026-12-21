@@ -102,6 +102,8 @@ export type HeadcountEntryLike = {
   messageNumber: string;
   maleCount: number;
   femaleCount: number;
+  altarCallMale?: number;
+  altarCallFemale?: number;
   updatedAt?: Date | string | null;
 };
 
@@ -167,6 +169,53 @@ export function computeHeadcountRanges(entries: HeadcountEntryLike[]): Headcount
     ranges[category] = { min: min.total, max: max.total, days: list.length, minDate: min.date, maxDate: max.date };
   }
   return ranges;
+}
+
+export type MembershipBreakdown = { members: number; nonMembers: number; total: number };
+
+/** Every department/role counts as a Member except an explicit Non-Member entry. */
+export function computeMembershipBreakdown(rows: { departmentUnit: string | null }[]): MembershipBreakdown {
+  let nonMembers = 0;
+  for (const row of rows) {
+    const normalized = (row.departmentUnit ?? "").trim().toLowerCase().replace(/[\s_-]+/g, " ");
+    if (normalized === "non member") nonMembers += 1;
+  }
+  return { members: rows.length - nonMembers, nonMembers, total: rows.length };
+}
+
+export type AltarCallCategoryTotals = { male: number; female: number; total: number };
+export type AltarCallDay = { date: string; male: number; female: number; total: number };
+export type AltarCallBreakdown = AltarCallCategoryTotals & { byCategory: Record<HeadcountCategory, AltarCallCategoryTotals>; byDay: AltarCallDay[] };
+
+export function computeAltarCallBreakdown(entries: HeadcountEntryLike[]): AltarCallBreakdown {
+  const byCategory: Record<HeadcountCategory, AltarCallCategoryTotals> = {
+    ADULT: { male: 0, female: 0, total: 0 },
+    YOUTH: { male: 0, female: 0, total: 0 },
+    CHILDREN: { male: 0, female: 0, total: 0 },
+    CAMPUS: { male: 0, female: 0, total: 0 },
+  };
+  const total: AltarCallCategoryTotals = { male: 0, female: 0, total: 0 };
+  const byDay = new Map<string, AltarCallDay>();
+  for (const entry of selectDailyHeadcountEntries(entries)) {
+    const male = entry.altarCallMale ?? 0;
+    const female = entry.altarCallFemale ?? 0;
+    const category = normalizeReportCategory(String(entry.category));
+    total.male += male;
+    total.female += female;
+    total.total += male + female;
+    if (category) {
+      const bucket = byCategory[category];
+      bucket.male += male;
+      bucket.female += female;
+      bucket.total += male + female;
+    }
+    const day = byDay.get(entry.date) ?? { date: entry.date, male: 0, female: 0, total: 0 };
+    day.male += male;
+    day.female += female;
+    day.total += male + female;
+    byDay.set(entry.date, day);
+  }
+  return { ...total, byCategory, byDay: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)) };
 }
 
 export type AgeGroupStat = { name: string; count: number; percent: number };

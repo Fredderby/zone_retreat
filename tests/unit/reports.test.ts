@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   computeAgeGroupBreakdown,
+  computeAltarCallBreakdown,
   computeDayVerification,
   computeHeadcountRanges,
+  computeMembershipBreakdown,
   computeVerifiedSummary,
   selectDailyHeadcountEntries,
   buildVerificationHeatmap,
@@ -86,6 +88,45 @@ describe("headcount ranges", () => {
     expect(ranges.YOUTH).toMatchObject({ min: 40, max: 40, days: 1 });
     expect(ranges.CHILDREN).toBeNull();
     expect(ranges.CAMPUS).toBeNull();
+  });
+});
+
+describe("membership breakdown", () => {
+  it("treats every department role except Non-Member as a Member", () => {
+    const breakdown = computeMembershipBreakdown([
+      { departmentUnit: "Member" },
+      { departmentUnit: "Choristor" },
+      { departmentUnit: "Children Ministry" },
+      { departmentUnit: "" },
+      { departmentUnit: null },
+      { departmentUnit: "Non-Member" },
+      { departmentUnit: "non member" },
+    ]);
+    expect(breakdown).toEqual({ members: 5, nonMembers: 2, total: 7 });
+  });
+});
+
+describe("altar call breakdown", () => {
+  const base = { session: "S", message: "M", dayLabel: "Day 1", updatedAt: "2026-12-25T10:00:00.000Z" };
+  it("totals altar call male and female responses by category and day without double counting repeated messages", () => {
+    const breakdown = computeAltarCallBreakdown([
+      { ...base, id: "a", category: "CAMPUS", date: "2026-12-25", messageNumber: "Msg 5", maleCount: 10, femaleCount: 5, altarCallMale: 1, altarCallFemale: 2 },
+      { ...base, id: "b", category: "CAMPUS", date: "2026-12-25", messageNumber: "Msg 5", maleCount: 12, femaleCount: 8, altarCallMale: 3, altarCallFemale: 4 },
+      { ...base, id: "c", category: "ADULT", date: "2026-12-25", messageNumber: "Msg 1", maleCount: 50, femaleCount: 40, altarCallMale: 4, altarCallFemale: 6 },
+      { ...base, id: "d", category: "YOUTH", date: "2026-12-24", messageNumber: "Msg 1", maleCount: 20, femaleCount: 10, altarCallMale: 2, altarCallFemale: 1 },
+      { ...base, id: "e", category: "ADULT", date: "2026-12-26", messageNumber: "Msg 2", maleCount: 30, femaleCount: 20, altarCallMale: 5, altarCallFemale: 2 },
+    ]);
+    expect(breakdown.male).toBe(14);
+    expect(breakdown.female).toBe(13);
+    expect(breakdown.total).toBe(27);
+    expect(breakdown.byCategory.CAMPUS).toEqual({ male: 3, female: 4, total: 7 });
+    expect(breakdown.byCategory.ADULT).toEqual({ male: 9, female: 8, total: 17 });
+    expect(breakdown.byCategory.YOUTH).toEqual({ male: 2, female: 1, total: 3 });
+    expect(breakdown.byDay).toEqual([
+      { date: "2026-12-24", male: 2, female: 1, total: 3 },
+      { date: "2026-12-25", male: 7, female: 10, total: 17 },
+      { date: "2026-12-26", male: 5, female: 2, total: 7 },
+    ]);
   });
 });
 

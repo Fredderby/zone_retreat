@@ -4,8 +4,10 @@ import { ForbiddenError, requirePermission } from "@/lib/rbac";
 import {
   buildVerificationHeatmap,
   computeAgeGroupBreakdown,
+  computeAltarCallBreakdown,
   computeDayVerification,
   computeHeadcountRanges,
+  computeMembershipBreakdown,
   computeVerifiedSummary,
   dateKey,
 } from "@/lib/reports";
@@ -19,10 +21,10 @@ export async function GET(request: Request) {
     const [verifiedRows, headcountEntries, registeredTotal] = await Promise.all([
       prisma.registration.findMany({
         where: { verificationStatus: "VERIFIED" },
-        select: { gender: true, churchStatusRaw: true, ageGroup: true, verifiedAt: true, regionGroupRaw: true, normalizedRegionGroup: true },
+        select: { gender: true, churchStatusRaw: true, ageGroup: true, verifiedAt: true, regionGroupRaw: true, normalizedRegionGroup: true, departmentUnit: true },
       }),
       prisma.headcountEntry.findMany({
-        select: { id: true, category: true, date: true, dayLabel: true, session: true, message: true, messageNumber: true, maleCount: true, femaleCount: true, updatedAt: true },
+        select: { id: true, category: true, date: true, dayLabel: true, session: true, message: true, messageNumber: true, maleCount: true, femaleCount: true, altarCallMale: true, altarCallFemale: true, updatedAt: true },
       }),
       prisma.registration.count(),
     ]);
@@ -31,6 +33,7 @@ export async function GET(request: Request) {
       gender: row.gender,
       category: row.churchStatusRaw,
       ageGroup: row.ageGroup,
+      departmentUnit: row.departmentUnit,
       verifiedAt: row.verifiedAt,
       group: row.regionGroupRaw ?? row.normalizedRegionGroup ?? null,
     }));
@@ -43,6 +46,8 @@ export async function GET(request: Request) {
       dayVerified: computeDayVerification(rows, date),
       heatmap: buildVerificationHeatmap(rows),
       headcountRanges: computeHeadcountRanges(headcountEntries),
+      altarCall: computeAltarCallBreakdown(headcountEntries),
+      membership: computeMembershipBreakdown(rows),
       ageGroups: computeAgeGroupBreakdown(rows),
     });
   } catch (error) {
