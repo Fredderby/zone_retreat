@@ -308,38 +308,71 @@ export function ReportClient() {
             {heatmap.days.length === 0 ? (
               <EmptyPanel message="No verifications recorded yet. Daily group verification activity will appear here as attendees are verified." />
             ) : (
-              <div className="overflow-x-auto pb-1 print:overflow-visible">
-                <table className="w-full min-w-[560px] border-separate border-spacing-1 text-[11px]" aria-label="Group by daily verification heatmap">
-                  <thead>
-                    <tr>
-                      <th scope="col" className="rounded-lg bg-slate-50 px-3 py-2 text-left text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">Group</th>
-                      {heatmap.days.map((day) => <th key={day} scope="col" className="rounded-lg bg-slate-50 px-2 py-2 text-center text-[9px] font-bold uppercase tracking-[0.1em] text-slate-500">{formatShortDate(day)}</th>)}
-                      <th scope="col" className="rounded-lg bg-slate-50 px-3 py-2 text-right text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {heatmap.groups.map((group) => (
-                      <tr key={group.name}>
-                        <th scope="row" className="sticky left-0 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-left text-[11px] font-semibold text-slate-800 [overflow-wrap:anywhere]">{group.name}</th>
+              <>
+                {/* Mobile: every day fits on screen — no sideways scrolling */}
+                <div className="space-y-2 sm:hidden print:hidden" aria-label="Group by daily verification heatmap">
+                  <div className="grid gap-1.5" style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${heatmap.days.length}, minmax(0,1fr))` }}>
+                    <span className="self-end text-[8px] font-bold uppercase tracking-[0.12em] text-slate-400">Group</span>
+                    {heatmap.days.map((day) => {
+                      const [dayNumber, month] = formatShortDate(day).split(" ");
+                      return <span key={day} className="text-center text-[8px] font-bold uppercase leading-tight tracking-[0.02em] text-slate-400"><span className="block">{dayNumber}</span><span className="block">{month}</span></span>;
+                    })}
+                  </div>
+                  {heatmap.groups.map((group) => (
+                    <div key={group.name} className="rounded-xl border border-[var(--border)] bg-white p-2">
+                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <span className="truncate text-[11px] font-semibold text-slate-800">{group.name}</span>
+                        <span className="shrink-0 text-[10px] font-bold tabular-nums text-slate-500">{group.total.toLocaleString()} total</span>
+                      </div>
+                      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${heatmap.days.length}, minmax(0,1fr))` }}>
                         {heatmap.days.map((day) => {
                           const count = group.cells[day] ?? 0;
-                          return <td key={day} className="rounded-lg px-2 py-2 text-center text-[11px] font-bold tabular-nums transition-colors" style={heatCellStyle(count, heatmap.maxCell)} title={`${group.name} · ${formatShortDate(day)} · ${count} verified`}>{count || "·"}</td>;
+                          return <span key={day} className="flex h-8 items-center justify-center rounded-lg text-[11px] font-bold tabular-nums" style={heatCellStyle(count, heatmap.maxCell)} aria-label={`${group.name}, ${formatShortDate(day)}: ${count} verified`}>{count || "·"}</span>;
                         })}
-                        <td className="rounded-lg border border-[var(--border)] bg-slate-50/70 px-3 py-2 text-right text-[11px] font-bold tabular-nums text-slate-900">{group.total.toLocaleString()}</td>
+                      </div>
+                    </div>
+                  ))}
+                  <div className="rounded-xl bg-[#0b1f3a] px-2.5 py-2 text-white">
+                    <div className="mb-1.5 flex items-center justify-between gap-2"><span className="text-[9px] font-bold uppercase tracking-[0.14em] text-sky-200">All groups</span><span className="shrink-0 text-[10px] font-bold tabular-nums">{verified.total.toLocaleString()} total</span></div>
+                    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${heatmap.days.length}, minmax(0,1fr))` }}>
+                      {heatmap.days.map((day) => <span key={day} className="flex h-7 items-center justify-center rounded-lg bg-white/10 text-[11px] font-bold tabular-nums">{heatmap.dayTotals[day] ?? 0}</span>)}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Tablet / desktop / print: full matrix */}
+                <div className="hidden overflow-x-auto pb-1 sm:block print:block print:overflow-visible">
+                  <table className="w-full min-w-[560px] border-separate border-spacing-1 text-[11px]" aria-label="Group by daily verification heatmap">
+                    <thead>
+                      <tr>
+                        <th scope="col" className="rounded-lg bg-slate-50 px-3 py-2 text-left text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">Group</th>
+                        {heatmap.days.map((day) => <th key={day} scope="col" className="rounded-lg bg-slate-50 px-2 py-2 text-center text-[9px] font-bold uppercase tracking-[0.1em] text-slate-500">{formatShortDate(day)}</th>)}
+                        <th scope="col" className="rounded-lg bg-slate-50 px-3 py-2 text-right text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">Total</th>
                       </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td className="rounded-lg bg-[#0b1f3a] px-3 py-2 text-left text-[9px] font-bold uppercase tracking-[0.14em] text-white">All groups</td>
-                      {heatmap.days.map((day) => <td key={day} className="rounded-lg bg-[#0b1f3a] px-2 py-2 text-center text-[11px] font-bold tabular-nums text-white">{heatmap.dayTotals[day] ?? 0}</td>)}
-                      <td className="rounded-lg bg-[#0b1f3a] px-3 py-2 text-right text-[11px] font-bold tabular-nums text-white">{verified.total.toLocaleString()}</td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {heatmap.groups.map((group) => (
+                        <tr key={group.name}>
+                          <th scope="row" className="sticky left-0 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-left text-[11px] font-semibold text-slate-800 [overflow-wrap:anywhere]">{group.name}</th>
+                          {heatmap.days.map((day) => {
+                            const count = group.cells[day] ?? 0;
+                            return <td key={day} className="rounded-lg px-2 py-2 text-center text-[11px] font-bold tabular-nums transition-colors" style={heatCellStyle(count, heatmap.maxCell)} title={`${group.name} · ${formatShortDate(day)} · ${count} verified`}>{count || "·"}</td>;
+                          })}
+                          <td className="rounded-lg border border-[var(--border)] bg-slate-50/70 px-3 py-2 text-right text-[11px] font-bold tabular-nums text-slate-900">{group.total.toLocaleString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td className="rounded-lg bg-[#0b1f3a] px-3 py-2 text-left text-[9px] font-bold uppercase tracking-[0.14em] text-white">All groups</td>
+                        {heatmap.days.map((day) => <td key={day} className="rounded-lg bg-[#0b1f3a] px-2 py-2 text-center text-[11px] font-bold tabular-nums text-white">{heatmap.dayTotals[day] ?? 0}</td>)}
+                        <td className="rounded-lg bg-[#0b1f3a] px-3 py-2 text-right text-[11px] font-bold tabular-nums text-white">{verified.total.toLocaleString()}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </>
             )}
-            {heatmap.days.length > 0 && <p className="mt-1 text-[10px] font-medium text-slate-400 sm:hidden print:hidden">Swipe the heatmap sideways to view every day.</p>}
           </section>
 
           <section aria-labelledby="report-charts-heading" className="space-y-3">
