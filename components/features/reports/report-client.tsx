@@ -180,16 +180,21 @@ export function ReportClient() {
         <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-sky-400/25 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-cyan-300/15 blur-3xl" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-sky-200"><span className="h-1.5 w-1.5 rounded-full bg-sky-300 shadow-[0_0_10px_rgba(125,211,252,.8)]" aria-hidden="true" />Executive report</p>
-            <h1 className="mt-2 text-[1.9rem] font-semibold leading-[1.05] tracking-[-0.04em] [overflow-wrap:anywhere] sm:text-[2.5rem]">December 2026 Retreat</h1>
-            <p className="mt-2.5 max-w-2xl text-[13px] leading-relaxed text-sky-100/80">Verification performance, daily attendance movement and headcount ranges across every category.</p>
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-medium text-sky-100/70">
-              <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />Report day: <strong className="font-semibold text-white">{formatLongDate(effectiveDate)}</strong></span>
-              <span className="hidden h-1 w-1 rounded-full bg-sky-200/50 sm:block" aria-hidden="true" />
-              <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />Generated {formatGenerated(report?.generatedAt)}</span>
-              <span className="hidden h-1 w-1 rounded-full bg-sky-200/50 sm:block" aria-hidden="true" />
-              <span className="inline-flex items-center gap-1.5"><span className={`h-1.5 w-1.5 rounded-full bg-emerald-300 ${query.isFetching ? "animate-pulse" : ""}`} aria-hidden="true" />{query.isFetching ? "Updating" : "Live records"}</span>
+          <div className="flex min-w-0 items-start gap-3.5 sm:gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[1rem] bg-white p-1.5 shadow-[0_18px_36px_-18px_rgba(0,0,0,.65)] ring-1 ring-white/40 sm:h-16 sm:w-16 sm:rounded-[1.15rem] sm:p-2">
+              <img src="/deeper-life-bible-church-logo.jpg" alt="Deeper Life Bible Church logo" width={64} height={64} className="h-full w-full object-contain" />
+            </span>
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-sky-200"><span className="h-1.5 w-1.5 rounded-full bg-sky-300 shadow-[0_0_10px_rgba(125,211,252,.8)]" aria-hidden="true" />Executive report</p>
+              <h1 className="mt-2 text-[1.75rem] font-semibold leading-[1.05] tracking-[-0.04em] [overflow-wrap:anywhere] sm:text-[2.5rem]">December 2026 Retreat</h1>
+              <p className="mt-2.5 max-w-2xl text-[13px] leading-relaxed text-sky-100/80">Verification performance, daily attendance movement and headcount ranges across every category.</p>
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-medium text-sky-100/70">
+                <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />Report day: <strong className="font-semibold text-white">{formatLongDate(effectiveDate)}</strong></span>
+                <span className="hidden h-1 w-1 rounded-full bg-sky-200/50 sm:block" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />Generated {formatGenerated(report?.generatedAt)}</span>
+                <span className="hidden h-1 w-1 rounded-full bg-sky-200/50 sm:block" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5"><span className={`h-1.5 w-1.5 rounded-full bg-emerald-300 ${query.isFetching ? "animate-pulse" : ""}`} aria-hidden="true" />{query.isFetching ? "Updating" : "Live records"}</span>
+              </div>
             </div>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end print:hidden">
