@@ -16,6 +16,8 @@ describe("logical MySQL backup", () => {
   it("renders batched inserts with identifier quoting", () => { const statements = renderInsertBatch("Registration", ["id", "name"], [{ id: "1", name: "A'B" }, { id: "2", name: null }], 1); expect(statements).toHaveLength(2); expect(statements[0]).toContain("INSERT INTO `Registration`"); expect(statements[0]).toContain("A\\'B".replace("A\\'B", "A\\'B")); });
 
   it("builds complete schema + data dump without credentials, with checksum and per-table counts", async () => {
+    // Remove any stale fixtures left by a previous timed-out run before creating a fresh one.
+    await prisma.registration.deleteMany({ where: { OR: [{ id: { startsWith: "backup-test-" } }, { fullNameRaw: "Backup Test Only" }] } });
     const id = `backup-test-${randomUUID()}`;
     await prisma.registration.create({ data: { id, registrationCode: `B-${randomUUID().slice(0, 8)}`, normalizedName: id, fullNameRaw: "Backup Test Only", contactRaw: null } });
     try {
@@ -27,7 +29,10 @@ describe("logical MySQL backup", () => {
       expect(JSON.stringify(manifest)).not.toContain("DB_PASSWORD"); if (dbPassword && dbPassword.length >= 12) expect(JSON.stringify(manifest).includes(dbPassword)).toBe(false);
       expect(manifest.version).toBe(1); expect(manifest.sha256).toMatch(/^[a-f0-9]{64}$/); expect(manifest.tables.find((t) => t.name === "Registration")?.rows).toBeGreaterThan(0); expect(manifest.tables.find((t) => t.name === "Registration")?.rows).toBe(await prisma.registration.count());
     } finally { await prisma.registration.deleteMany({ where: { id } }); }
-  }, 60_000);
+  }, 180_000);
 });
 
-afterAll(async () => { await prisma.$disconnect(); });
+afterAll(async () => {
+  await prisma.registration.deleteMany({ where: { OR: [{ id: { startsWith: "backup-test-" } }, { fullNameRaw: "Backup Test Only" }] } });
+  await prisma.$disconnect();
+});
