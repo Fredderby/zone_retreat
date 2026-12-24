@@ -7,6 +7,7 @@ import { logAudit } from "../audit";
 import { prisma } from "../db";
 import { safeLogError } from "../safe-error";
 import { classifyTristate, FIELD_KEYS, normalizeAgeGroup, normalizeName, normalizePhone, parseTimestamp, type FieldKey } from "../normalize";
+import { toProperName } from "../names";
 import { addInserted, classifyRow, emptyDuplicateIndex, phoneHash, toNormalizedRow } from "./detect";
 import { InvalidWorkbookError, parseWorkbook, type RawRow } from "./parse";
 import { validateRows } from "./validate";
@@ -116,7 +117,7 @@ export function buildRegistration(
   batchId: string,
   actorId: string,
 ): Prisma.RegistrationCreateManyInput {
-  const fullNameRaw = raw.fullName ?? "";
+  const fullNameRaw = toProperName(raw.fullName ?? "");
   const contactRaw = raw.contactNumber ?? "";
   const whatsappRaw = raw.whatsappNumber ?? "";
   const normalizedPhone = normalizePhone(contactRaw);

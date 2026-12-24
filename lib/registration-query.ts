@@ -2,6 +2,7 @@ import type { Prisma, Registration } from "@/generated/prisma/client";
 import { logAudit } from "./audit";
 import { prisma } from "./db";
 import { buildRegistration } from "./import/commit";
+import { toProperName } from "./names";
 import type { FieldKey } from "./normalize";
 import type { ListParams, RegistrationEditInput } from "./validation/registration";
 import { registrationToRaw } from "./validation/registration";
@@ -144,7 +145,7 @@ export async function updateRegistration(id: string, input: RegistrationEditInpu
 
   if (has("timestamp")) { updateData.submittedAtRaw = rawDb(raw.timestamp); updateData.submittedAt = derived.submittedAt; }
   if (has("email")) updateData.email = rawDb(raw.email);
-  if (has("fullName")) { updateData.fullNameRaw = rawDb(raw.fullName); updateData.normalizedName = derived.normalizedName; }
+  if (has("fullName")) { updateData.fullNameRaw = toProperName(rawDb(raw.fullName)); updateData.normalizedName = derived.normalizedName; }
   if (has("gender")) { updateData.genderRaw = rawDb(raw.gender); updateData.gender = derived.gender; }
   if (has("ageGroup")) { updateData.ageGroupRaw = rawDb(raw.ageGroup); updateData.ageGroup = derived.ageGroup; }
   if (has("contactNumber")) { updateData.contactRaw = rawDb(raw.contactNumber); updateData.normalizedPhone = derived.normalizedPhone; updateData.phoneHash = derived.phoneHash; }
