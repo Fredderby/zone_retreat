@@ -55,20 +55,32 @@ export function isEventPointRegistrationOpen(now: Date = new Date()): boolean {
 export const EVENT_CHILD_AGE_GROUP = "Below 12 years";
 export function requiresEventContact(ageGroup: string): boolean { return ageGroup !== EVENT_CHILD_AGE_GROUP; }
 
-export const eventRegistrationSchema = z.object({
+const eventRegistrationBaseFields = z.object({
   fullName: z.string().trim().min(1, "Full name is required.").max(255),
   contact: z.string().trim().max(64),
-  attendeeOnSite: z.boolean().optional().default(false),
   gender: z.enum(["MALE", "FEMALE"]),
   group: z.enum(EVENT_GROUPS),
   ageGroup: z.enum(EVENT_AGE_GROUPS),
   roleStatus: z.enum(EVENT_ROLE_STATUSES),
   category: z.enum(EVENT_CATEGORIES),
-}).superRefine((data, ctx) => {
+});
+
+function enforceEventContact(data: { ageGroup: string; contact: string }, ctx: z.RefinementCtx) {
   if (requiresEventContact(data.ageGroup) && !data.contact) {
     ctx.addIssue({ code: "custom", path: ["contact"], message: "Contact number is required." });
   }
-});
+}
+
+export const eventRegistrationSchema = eventRegistrationBaseFields
+  .extend({ attendeeOnSite: z.boolean().optional().default(false) })
+  .superRefine((data, ctx) => enforceEventContact(data, ctx));
+
+export const publicEventRegistrationSchema = eventRegistrationBaseFields
+  .extend({
+    website: z.string().max(0).optional().default(""),
+    formStartedAt: z.number().optional(),
+  })
+  .superRefine((data, ctx) => enforceEventContact(data, ctx));
 
 export type EventRegistrationInput = z.infer<typeof eventRegistrationSchema>;
 

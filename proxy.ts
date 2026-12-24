@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "./lib/auth";
 import { isSameOriginRequest } from "./lib/request-origin";
 
-const publicPrefixes = ["/login", "/forgot-password", "/reset-password", "/api/auth", "/api/cron"];
+const publicPrefixes = ["/login", "/forgot-password", "/reset-password", "/self-register", "/api/auth", "/api/public/event-registration", "/api/cron"];
 function routeMatches(prefix: string, pathname: string): boolean { return pathname === prefix || pathname.startsWith(`${prefix}/`); }
 
 export default auth((req) => {

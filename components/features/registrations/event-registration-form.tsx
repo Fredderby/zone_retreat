@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, CalendarDays, CheckCircle2, ClipboardCheck, IdCard, LoaderCircle, Lock, MapPin, Phone, PhoneCall, RotateCcw, Sparkles, Tag, User, Users, VenetianMask } from "lucide-react";
+import { BadgeCheck, CalendarDays, CheckCircle2, ClipboardCheck, IdCard, LoaderCircle, Lock, MapPin, Phone, PhoneCall, QrCode, RotateCcw, Sparkles, Tag, User, Users, VenetianMask } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
 import { EVENT_AGE_GROUPS, EVENT_CATEGORIES, EVENT_GENDERS, EVENT_GROUPS, EVENT_ROLE_STATUSES, eventRegistrationSchema, requiresEventContact, type EventRegistrationInput } from "@/lib/event-registration";
 import { invalidateFor } from "@/lib/query/keys";
+import { SelfRegistrationShare } from "./self-registration-share";
 
 type FormState = { fullName: string; contact: string; gender: string; group: string; ageGroup: string; roleStatus: string; category: string };
 type CreatedRegistration = { id: string; registrationCode: string; fullNameRaw: string; verificationStatus?: string; verificationLocked?: boolean };
@@ -47,6 +48,7 @@ export function EventRegistrationForm() {
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState<CreatedRegistration | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const lockQuery = useQuery({
     queryKey: ["verification-lock"],
     queryFn: async () => { const r = await fetch("/api/verification-lock"); if (!r.ok) throw new Error("Could not load verification lock"); return r.json() as Promise<{ locked: boolean }>; },
@@ -81,7 +83,7 @@ export function EventRegistrationForm() {
     finally { setSaving(false); }
   }
 
-  const pageHeader = <PageHeader eyebrow="Event point" title="Quick registration" description="Capture only what's needed at the event. Simple fields, one-tap verification, clean check-in output." meta={<><span>Attendee registration</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Register in advance or on-site</span></>} />;
+  const pageHeader = <PageHeader eyebrow="Event point" title="Quick registration" description="Capture only what's needed at the event. Simple fields, one-tap verification, clean check-in output." actions={<button type="button" onClick={() => setShareOpen(true)} className="header-action-primary"><QrCode className="h-4 w-4" aria-hidden="true" />Share / QR</button>} meta={<><span>Attendee registration</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Register in advance or on-site</span></>} />;
 
   return <div className="mx-auto max-w-5xl space-y-5 px-1 py-2">
     {pageHeader}
@@ -120,5 +122,6 @@ export function EventRegistrationForm() {
     </form>
 
     {created && <div className="relative overflow-hidden rounded-[1.45rem] border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-sky-50 p-4 shadow-[0_18px_45px_-30px_rgba(15,31,51,.35)]"><div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400 to-transparent" aria-hidden="true" /><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem] bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/30"><CheckCircle2 className="h-5 w-5" /></span><div><p className="text-sm font-bold text-green-950">{created.verificationStatus === "VERIFIED" ? "Registration created & verified" : created.verificationLocked ? "Registration created — verification locked" : "Registration created successfully"}</p><p className="mt-0.5 text-xs text-green-700">{created.fullNameRaw} · Registration ID <span className="font-mono">{created.registrationCode}</span></p></div></div><Link href={`/registrations/${created.id}`} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-300 bg-gradient-to-b from-white to-emerald-50 px-4 py-2 text-xs font-bold text-green-800 shadow-sm transition hover:border-emerald-400 hover:bg-emerald-50">View registration</Link></div></div>}
+    <SelfRegistrationShare open={shareOpen} onClose={() => setShareOpen(false)} />
   </div>;
 }
