@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/query/keys";
-import { ArrowDown, ArrowUp, ArrowUpDown, BookUser, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, LoaderCircle, Search, X } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { invalidateFor, queryKeys } from "@/lib/query/keys";
+import { ArrowDown, ArrowUp, ArrowUpDown, BookUser, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, LoaderCircle, Search, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/features/dashboard/stat-card";
 import { MobileRegistrationCards } from "./mobile-registration-cards";
@@ -63,12 +64,16 @@ function SortIcon({ active, order }: { active: boolean; order: string }) {
   return order === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
 }
 
-export function RegistrationTable() {
+export function RegistrationTable({ canDelete = false }: { canDelete?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
   const current = Object.fromEntries(searchParams.entries());
   const [search, setSearch] = useState(current.q ?? "");
+  const [deleteTarget, setDeleteTarget] = useState<RegistrationRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const queryString = useMemo(() => {
     const p = new URLSearchParams(searchParams.toString());
@@ -138,6 +143,25 @@ export function RegistrationTable() {
   function apiSortKey(key: string): string { return key === "fullNameRaw" ? "fullName" : key === "contactRaw" ? "contactNumber" : key === "regionGroupRaw" ? "regionGroup" : key; }
   function toggleSort(sort: string) { const p = new URLSearchParams(searchParams.toString()); p.set("sort", sort); p.set("order", activeSort === sort && order === "asc" ? "desc" : "asc"); replaceWith(p); }
   function setSort(sort: string) { const p = new URLSearchParams(searchParams.toString()); p.set("sort", sort); p.set("order", "asc"); replaceWith(p); }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const response = await fetch(`/api/registrations/${String(deleteTarget.id)}`, { method: "DELETE" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "Could not delete registration.");
+      toast.success(`${displayName(deleteTarget.fullNameRaw) || "Registration"} deleted.`);
+      setDeleteTarget(null);
+      if (rows.length === 1 && page > 1) goToPage(page - 1);
+      await Promise.all([invalidateFor("edit", queryClient), queryClient.invalidateQueries({ queryKey: ["reports"] })]);
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Could not delete registration.");
+    } finally {
+      setDeleting(false);
+    }
+  }
   function goToPage(nextPage: number) { const safe = Math.max(1, Math.min(pageCount, nextPage)); setParam("page", String(safe), false); }
   function setPageSize(value: string) { setParam("pageSize", value); }
 
@@ -177,6 +201,8 @@ export function RegistrationTable() {
         onToggleOrder={() => toggleSort(activeSort)}
         loading={query.isLoading}
         error={query.isError}
+        canDelete={canDelete}
+        onDelete={(row) => { setDeleteError(null); setDeleteTarget(row); }}
       />
 
       <div className="executive-table-wrap hidden 2xl:block">
@@ -192,7 +218,7 @@ export function RegistrationTable() {
               <td className="p-3 text-slate-700">{cell(row.departmentUnit)}</td>
               <td className="p-3"><span className="rounded-full border border-sky-100 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700">{cell(row.churchStatusRaw)}</span></td>
               <td className="p-3"><span className={`status-pill ${verified ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{verified ? "Verified" : "Pending"}</span></td>
-              <td className="p-3 text-right"><Link href={`/registrations/${row.id}`} className="executive-table-action">View Details</Link></td>
+              <td className="p-3 text-right whitespace-nowrap"><Link href={`/registrations/${row.id}`} className="executive-table-action">View Details</Link>{canDelete && <button type="button" onClick={() => { setDeleteError(null); setDeleteTarget(row); }} aria-label={`Delete ${name}`} title="Delete registration" className="ml-2 inline-flex min-h-11 items-center justify-center rounded-xl border border-red-200 bg-white px-3 py-2 text-red-700 shadow-sm transition hover:bg-red-50"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>}</td>
             </tr>; })}
           </tbody>
         </table>
@@ -211,6 +237,21 @@ export function RegistrationTable() {
           </div>
         </div>
       </div>
+
+      {canDelete && deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-3 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="delete-registration-title">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <span className="flex h-11 w-11 items-center justify-center rounded-[1rem] bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-[0_14px_30px_-14px_rgba(225,29,72,.65)]" aria-hidden="true"><Trash2 className="h-5 w-5" /></span>
+            <h2 id="delete-registration-title" className="mt-3 text-lg font-bold tracking-[-0.02em] text-slate-950">Delete registration?</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">Permanently delete <strong className="font-semibold text-slate-800">{displayName(deleteTarget.fullNameRaw) || "this registration"}</strong> ({cell(deleteTarget.registrationCode, String(deleteTarget.id))}). This removes the registration and its verification history and cannot be undone.</p>
+            {deleteError && <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{deleteError}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => { setDeleteTarget(null); setDeleteError(null); }} disabled={deleting} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60">Cancel</button>
+              <button type="button" onClick={() => void confirmDelete()} disabled={deleting} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-500 to-rose-600 px-4 text-sm font-bold text-white shadow-sm transition hover:brightness-105 disabled:opacity-60">{deleting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}Delete permanently</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

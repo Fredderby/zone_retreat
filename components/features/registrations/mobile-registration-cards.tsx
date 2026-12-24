@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, Trash2 } from "lucide-react";
 import { MobileBadge, MobileCard, MobileCardList, MobileCardState } from "@/components/features/common/mobile-cards";
 
 type MobileRow = { [key: string]: string | number | boolean | null };
@@ -38,6 +38,8 @@ export function MobileRegistrationCards({
   onToggleOrder,
   loading = false,
   error = false,
+  canDelete = false,
+  onDelete,
 }: {
   rows: MobileRow[];
   sort: string;
@@ -46,6 +48,8 @@ export function MobileRegistrationCards({
   onToggleOrder: () => void;
   loading?: boolean;
   error?: boolean;
+  canDelete?: boolean;
+  onDelete?: (row: MobileRow) => void;
 }) {
   return (
     <MobileCardList label="Registrations as cards">
@@ -86,6 +90,7 @@ export function MobileRegistrationCards({
                 { label: "Category", value: cell(row.churchStatusRaw) },
               ]}
               href={`/registrations/${String(row.id)}`}
+              actions={canDelete && onDelete ? <button type="button" onClick={() => onDelete(row)} aria-label={`Delete ${name}`} title="Delete registration" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-red-200 bg-white text-red-700 shadow-sm transition hover:bg-red-50"><Trash2 className="h-4 w-4" aria-hidden="true" /></button> : undefined}
             />
           );
         })}

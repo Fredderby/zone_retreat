@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ForbiddenError, requirePermission } from "@/lib/rbac";
-import { getRegistration, updateRegistration } from "@/lib/registration-query";
+import { deleteRegistration, getRegistration, updateRegistration } from "@/lib/registration-query";
 import { registrationEditSchema } from "@/lib/validation/registration";
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/registrations/[id]">) {
@@ -31,7 +31,18 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/registrati
   }
 }
 
-export async function DELETE() {
-  // Deletion is intentionally not offered; records are protected against accidental data loss.
-  return NextResponse.json({ error: "Registration deletion is disabled" }, { status: 405 });
+export async function DELETE(_req: Request, ctx: RouteContext<"/api/registrations/[id]">) {
+  try {
+    const actor = await requirePermission("registrations:read");
+    if (actor.role !== "SUPER_ADMIN") {
+      return NextResponse.json({ error: "Only the Super Admin can delete registration entries." }, { status: 403 });
+    }
+    const { id } = await ctx.params;
+    const deleted = await deleteRegistration(id, actor.id);
+    if (!deleted) return NextResponse.json({ error: "Registration not found" }, { status: 404 });
+    return NextResponse.json({ ok: true, id: deleted.id, registrationCode: deleted.registrationCode });
+  } catch (error) {
+    if (error instanceof ForbiddenError) return NextResponse.json({ error: error.message }, { status: 403 });
+    return NextResponse.json({ error: "Could not delete registration" }, { status: 400 });
+  }
 }

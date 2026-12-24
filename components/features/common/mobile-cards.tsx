@@ -81,7 +81,12 @@ export function MobileCard({
         </div>
       ))}</dl>}
       {(href || actions) && <div className="flex min-h-12 items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-3">
-        {href ? <Link href={href} className="flex w-full items-center justify-between gap-2 text-[12px] font-bold text-blue-700 transition hover:bg-sky-50 active:bg-sky-100"><span className="whitespace-nowrap">{actionLabel}</span><ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link> : <div className="flex w-full flex-wrap items-center justify-end gap-2">{actions}</div>}
+        {href ? (
+          <>
+            <Link href={href} className="flex min-w-0 flex-1 items-center justify-between gap-2 text-[12px] font-bold text-blue-700 transition hover:bg-sky-50 active:bg-sky-100"><span className="whitespace-nowrap">{actionLabel}</span><ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link>
+            {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+          </>
+        ) : <div className="flex w-full flex-wrap items-center justify-end gap-2">{actions}</div>}
       </div>}
     </article>
   );

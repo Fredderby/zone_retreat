@@ -106,6 +106,25 @@ export async function getRegistration(id: string): Promise<RegistrationRow | nul
   return output;
 }
 
+export async function deleteRegistration(id: string, actorId: string): Promise<{ id: string; registrationCode: string; fullNameRaw: string } | null> {
+  const existing = await prisma.registration.findUnique({ where: { id }, select: { id: true, registrationCode: true, fullNameRaw: true, verificationStatus: true, source: true } });
+  if (!existing) return null;
+  await prisma.$transaction(async (tx) => {
+    await tx.importedRow.updateMany({ where: { registrationId: id }, data: { registrationId: null } });
+    await tx.duplicateReview.updateMany({ where: { existingRegistrationId: id }, data: { existingRegistrationId: null } });
+    await tx.duplicateReview.updateMany({ where: { createdRegistrationId: id }, data: { createdRegistrationId: null } });
+    await tx.registration.delete({ where: { id } });
+  });
+  await logAudit({
+    userId: actorId,
+    action: "REGISTRATION_DELETED",
+    entityType: "Registration",
+    entityId: id,
+    details: { registrationCode: existing.registrationCode, fullName: existing.fullNameRaw, verificationStatus: existing.verificationStatus, source: existing.source },
+  });
+  return { id: existing.id, registrationCode: existing.registrationCode, fullNameRaw: existing.fullNameRaw };
+}
+
 export async function updateRegistration(id: string, input: RegistrationEditInput, actorId: string): Promise<RegistrationRow> {
   const existing = await prisma.registration.findUnique({ where: { id } });
   if (!existing) throw new Error("Registration not found.");

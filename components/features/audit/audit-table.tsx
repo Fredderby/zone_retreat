@@ -16,9 +16,11 @@ const ACTION_LABELS: Record<string, string> = {
   LOGIN_FAILED: "Login failed",
   ADMIN_SEEDED: "Admin created",
   EVENT_REGISTRATION_CREATED: "Registration created",
+  PUBLIC_REGISTRATION_CREATED: "Public self-registration",
   REGISTRATION_IMPORT: "Import completed",
   REGISTRATION_UPDATE: "Registration updated",
   REGISTRATION_CREATED: "Registration created",
+  REGISTRATION_DELETED: "Registration deleted",
   VERIFICATION: "Verification recorded",
   VERIFICATION_LOCKED: "Verification locked",
   VERIFICATION_UNLOCKED: "Verification unlocked",
@@ -152,6 +154,15 @@ function summaryFor(row: AuditRow): string {
     const code = details.registrationCode ? ` · ${readableValue(details.registrationCode)}` : "";
     const onSite = details.attendeeOnSite === true ? " · verified on-site" : "";
     return `Member registered${code}${onSite}`;
+  }
+  if (action === "PUBLIC_REGISTRATION_CREATED") {
+    const code = details.registrationCode ? ` · ${readableValue(details.registrationCode)}` : "";
+    return `Self-registration received${code} (pending verification)`;
+  }
+  if (action === "REGISTRATION_DELETED") {
+    const name = details.fullName ? readableValue(details.fullName) : "Registration";
+    const code = details.registrationCode ? ` · ${readableValue(details.registrationCode)}` : "";
+    return `Deleted ${name}${code}`;
   }
   if (action === "REGISTRATION_IMPORT") {
     const total = details.totalRows ?? details.imported ?? details.importedCount;

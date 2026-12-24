@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MobileRegistrationCards } from "../../components/features/registrations/mobile-registration-cards";
 
@@ -22,6 +22,15 @@ describe("MobileRegistrationCards", () => {
     expect(screen.getAllByText("Church Worker")).toHaveLength(1);
     expect(screen.getByText("Verified")).toBeTruthy();
     expect(screen.getByRole("link", { name: /view full details/i }).getAttribute("href")).toBe("/registrations/reg-1");
+  });
+
+  it("shows a delete action only when deletion is enabled", () => {
+    const onDelete = vi.fn();
+    const view = render(<MobileRegistrationCards rows={rows} sort="fullName" order="asc" onSort={vi.fn()} onToggleOrder={vi.fn()} canDelete onDelete={onDelete} />);
+    fireEvent.click(screen.getByRole("button", { name: /delete ama serwaa mensah/i }));
+    expect(onDelete).toHaveBeenCalledWith(rows[0]);
+    view.rerender(<MobileRegistrationCards rows={rows} sort="fullName" order="asc" onSort={vi.fn()} onToggleOrder={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /delete ama serwaa mensah/i })).toBeNull();
   });
 
   it("marks pending members and exposes sort controls", () => {
