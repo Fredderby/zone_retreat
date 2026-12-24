@@ -206,10 +206,6 @@ export function BarDistributionChart({
             ))}
             {showPercentages && <LabelList dataKey="percentLabel" position="top" offset={6} fill="#334155" fontSize={10} fontWeight={700} fontFamily="inherit" />}
           </Bar>
-          <Legend
-            wrapperStyle={{ paddingTop: compact ? 4 : 16 }}
-            formatter={(name: string) => <span style={{ fontSize: 11, color: "#64748b", fontWeight: 500 }}>{name}</span>}
-          />
         </BarChart>
       </ResponsiveContainer>
       </div>
@@ -341,10 +337,6 @@ export function TrendChart({
             strokeLinejoin="round"
             animationDuration={800}
             animationEasing="ease-out"
-          />
-          <Legend
-            wrapperStyle={{ paddingTop: 16 }}
-            formatter={(name: string) => <span style={{ fontSize: 11, color: "#64748b", fontWeight: 500 }}>{name}</span>}
           />
         </LineChart>
       </ResponsiveContainer>
