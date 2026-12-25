@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeAgeGroupBreakdown,
   computeAltarCallBreakdown,
+  computeDayHeadcount,
   computeDayVerification,
   computeHeadcountRanges,
   computeMembershipBreakdown,
@@ -46,19 +47,24 @@ describe("report day verification", () => {
 });
 
 describe("verification heatmap", () => {
-  it("builds group-by-day counts with day and group totals", () => {
+  it("builds group-by-day counts with male/female breakdown and totals", () => {
     const heatmap = buildVerificationHeatmap([
-      { group: "Abeka-Lapaz", verifiedAt: "2026-12-25T09:00:00.000Z" },
-      { group: "Abeka-Lapaz", verifiedAt: "2026-12-25T10:00:00.000Z" },
-      { group: "abc", verifiedAt: "2026-12-26T10:00:00.000Z" },
-      { group: "anyaa", verifiedAt: "2026-12-25T11:00:00.000Z" },
-      { group: "anyaa", verifiedAt: null },
+      { group: "Abeka-Lapaz", verifiedAt: "2026-12-25T09:00:00.000Z", gender: "MALE" },
+      { group: "Abeka-Lapaz", verifiedAt: "2026-12-25T10:00:00.000Z", gender: "FEMALE" },
+      { group: "abc", verifiedAt: "2026-12-26T10:00:00.000Z", gender: "MALE" },
+      { group: "anyaa", verifiedAt: "2026-12-25T11:00:00.000Z", gender: "FEMALE" },
+      { group: "anyaa", verifiedAt: null, gender: "FEMALE" },
     ]);
+    const empty = { total: 0, male: 0, female: 0, other: 0 };
     expect(heatmap.days).toEqual(["2026-12-25", "2026-12-26"]);
-    expect(heatmap.dayTotals).toEqual({ "2026-12-25": 3, "2026-12-26": 1 });
+    expect(heatmap.dayTotals).toEqual({
+      "2026-12-25": { total: 3, male: 1, female: 2, other: 0 },
+      "2026-12-26": { total: 1, male: 1, female: 0, other: 0 },
+    });
+    expect(heatmap.totals).toEqual({ total: 4, male: 2, female: 2, other: 0 });
     expect(heatmap.groups.map((g) => g.name)).toEqual(["Abeka-Lapaz", "abc", "anyaa"]);
-    expect(heatmap.groups[0]).toMatchObject({ total: 2, cells: { "2026-12-25": 2, "2026-12-26": 0 } });
-    expect(heatmap.groups[1]).toMatchObject({ total: 1, cells: { "2026-12-25": 0, "2026-12-26": 1 } });
+    expect(heatmap.groups[0]).toMatchObject({ total: 2, male: 1, female: 1, cells: { "2026-12-25": { total: 2, male: 1, female: 1, other: 0 }, "2026-12-26": empty } });
+    expect(heatmap.groups[1]).toMatchObject({ total: 1, male: 1, female: 0, cells: { "2026-12-25": empty, "2026-12-26": { total: 1, male: 1, female: 0, other: 0 } } });
     expect(heatmap.maxCell).toBe(2);
   });
 });
@@ -74,6 +80,24 @@ describe("headcount ranges", () => {
     expect(selected).toHaveLength(2);
     expect(selected.find((e) => e.messageNumber === "Msg 5")?.total).toBe(20);
     expect(selected.reduce((sum, e) => sum + e.total, 0)).toBe(30);
+  });
+
+  it("computes total headcount for a selected day with male/female and category breakdown", () => {
+    const entries = [
+      { ...base, id: "1", category: "ADULT", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 1", maleCount: 80, femaleCount: 70 },
+      { ...base, id: "2", category: "ADULT", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 2", maleCount: 10, femaleCount: 10 },
+      { ...base, id: "3", category: "YOUTH", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 1", maleCount: 20, femaleCount: 20 },
+      { ...base, id: "4", category: "CAMPUS", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 5", maleCount: 10, femaleCount: 5 },
+      { ...base, id: "5", category: "CAMPUS", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 5", maleCount: 12, femaleCount: 8 },
+      { ...base, id: "6", category: "ADULT", date: "2026-12-26", dayLabel: "Day 3", messageNumber: "Msg 1", maleCount: 100, femaleCount: 100 },
+    ];
+    const day = computeDayHeadcount(entries, "2026-12-25");
+    expect(day).toMatchObject({ date: "2026-12-25", total: 230, male: 122, female: 108 });
+    expect(day.byCategory.ADULT).toEqual({ total: 170, male: 90, female: 80 });
+    expect(day.byCategory.YOUTH).toEqual({ total: 40, male: 20, female: 20 });
+    expect(day.byCategory.CAMPUS).toEqual({ total: 20, male: 12, female: 8 });
+    expect(day.byCategory.CHILDREN).toEqual({ total: 0, male: 0, female: 0 });
+    expect(computeDayHeadcount(entries, "2026-12-24")).toMatchObject({ total: 0, male: 0, female: 0 });
   });
 
   it("computes min and max daily headcount independently for each category", () => {

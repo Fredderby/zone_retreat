@@ -60,12 +60,23 @@ export function computeDayVerification(rows: { gender: string | null; verifiedAt
   return result;
 }
 
-export type VerificationHeatmapRow = { name: string; total: number; cells: Record<string, number> };
-export type VerificationHeatmap = { days: string[]; dayTotals: Record<string, number>; groups: VerificationHeatmapRow[]; maxCell: number };
+export type HeatmapCell = { total: number; male: number; female: number; other: number };
+export type VerificationHeatmapRow = { name: string; total: number; male: number; female: number; cells: Record<string, HeatmapCell> };
+export type VerificationHeatmap = { days: string[]; dayTotals: Record<string, HeatmapCell>; totals: HeatmapCell; groups: VerificationHeatmapRow[]; maxCell: number };
 
-export function buildVerificationHeatmap(rows: { group: string | null; verifiedAt: Date | string | null }[]): VerificationHeatmap {
+function emptyHeatCell(): HeatmapCell { return { total: 0, male: 0, female: 0, other: 0 }; }
+
+function addHeatCell(target: HeatmapCell, gender?: string | null): void {
+  target.total += 1;
+  const normalized = (gender ?? "").trim().toUpperCase();
+  if (normalized === "MALE") target.male += 1;
+  else if (normalized === "FEMALE") target.female += 1;
+  else target.other += 1;
+}
+
+export function buildVerificationHeatmap(rows: { group: string | null; verifiedAt: Date | string | null; gender?: string | null }[]): VerificationHeatmap {
   const daysSet = new Set<string>();
-  const map = new Map<string, { name: string; total: number; cells: Record<string, number> }>();
+  const map = new Map<string, { name: string; cells: Record<string, HeatmapCell> }>();
   for (const row of rows) {
     const day = dateKey(row.verifiedAt);
     if (!day) continue;
@@ -73,23 +84,37 @@ export function buildVerificationHeatmap(rows: { group: string | null; verifiedA
     const rawName = (row.group ?? "").trim() || "Not specified";
     const key = rawName.toLowerCase().replace(/\s+/g, " ");
     let entry = map.get(key);
-    if (!entry) { entry = { name: rawName, total: 0, cells: {} }; map.set(key, entry); }
-    entry.total += 1;
-    entry.cells[day] = (entry.cells[day] ?? 0) + 1;
+    if (!entry) { entry = { name: rawName, cells: {} }; map.set(key, entry); }
+    const cell = entry.cells[day] ?? (entry.cells[day] = emptyHeatCell());
+    addHeatCell(cell, row.gender);
   }
   const days = [...daysSet].sort();
-  const dayTotals: Record<string, number> = Object.fromEntries(days.map((day) => [day, 0]));
+  const dayTotals: Record<string, HeatmapCell> = Object.fromEntries(days.map((day) => [day, emptyHeatCell()]));
+  const totals = emptyHeatCell();
   let maxCell = 0;
-  for (const entry of map.values()) {
+  const groups: VerificationHeatmapRow[] = [...map.values()].map((entry) => {
+    const rowTotals = emptyHeatCell();
     for (const day of days) {
-      const count = entry.cells[day] ?? 0;
-      entry.cells[day] = count;
-      dayTotals[day] += count;
-      if (count > maxCell) maxCell = count;
+      const cell = entry.cells[day] ?? emptyHeatCell();
+      entry.cells[day] = cell;
+      rowTotals.total += cell.total;
+      rowTotals.male += cell.male;
+      rowTotals.female += cell.female;
+      rowTotals.other += cell.other;
+      const dayTotal = dayTotals[day]!;
+      dayTotal.total += cell.total;
+      dayTotal.male += cell.male;
+      dayTotal.female += cell.female;
+      dayTotal.other += cell.other;
+      totals.total += cell.total;
+      totals.male += cell.male;
+      totals.female += cell.female;
+      totals.other += cell.other;
+      if (cell.total > maxCell) maxCell = cell.total;
     }
-  }
-  const groups = [...map.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
-  return { days, dayTotals, groups, maxCell };
+    return { name: entry.name, total: rowTotals.total, male: rowTotals.male, female: rowTotals.female, cells: entry.cells };
+  }).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  return { days, dayTotals, totals, groups, maxCell };
 }
 
 export type HeadcountEntryLike = {
@@ -137,6 +162,40 @@ export function selectDailyHeadcountEntries(entries: HeadcountEntryLike[]): Sele
     }
   }
   return [...selected.values()];
+}
+
+export type HeadcountDay = {
+  date: string;
+  total: number;
+  male: number;
+  female: number;
+  byCategory: Record<HeadcountCategory, AltarCallCategoryTotals>;
+};
+
+export function computeDayHeadcount(entries: HeadcountEntryLike[], date: string): HeadcountDay {
+  const byCategory: Record<HeadcountCategory, AltarCallCategoryTotals> = {
+    ADULT: { male: 0, female: 0, total: 0 },
+    YOUTH: { male: 0, female: 0, total: 0 },
+    CHILDREN: { male: 0, female: 0, total: 0 },
+    CAMPUS: { male: 0, female: 0, total: 0 },
+  };
+  const result: HeadcountDay = { date, total: 0, male: 0, female: 0, byCategory };
+  for (const entry of selectDailyHeadcountEntries(entries)) {
+    if (entry.date !== date) continue;
+    const male = entry.maleCount ?? 0;
+    const female = entry.femaleCount ?? 0;
+    result.male += male;
+    result.female += female;
+    result.total += male + female;
+    const category = normalizeReportCategory(String(entry.category));
+    if (category) {
+      const bucket = byCategory[category];
+      bucket.male += male;
+      bucket.female += female;
+      bucket.total += male + female;
+    }
+  }
+  return result;
 }
 
 export type HeadcountRange = { min: number; max: number; days: number; minDate: string; maxDate: string } | null;

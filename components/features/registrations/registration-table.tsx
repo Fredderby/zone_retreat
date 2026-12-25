@@ -125,12 +125,14 @@ export function RegistrationTable({ canDelete = false }: { canDelete?: boolean }
   const activeFilterCount = CLEAR_FILTER_PARAMS.filter((key) => Boolean(current[key])).length;
   const verifiedOnPage = rows.filter((row) => row.verificationStatus === "VERIFIED").length;
 
-  const exportUrl = `/api/registrations/export?${useMemo(() => {
+  const exportUrl = useMemo(() => {
     const p = new URLSearchParams(searchParams.toString());
+    const trimmedSearch = search.trim();
+    if (trimmedSearch) p.set("q", trimmedSearch); else p.delete("q");
     p.delete("page"); p.delete("pageSize");
     for (const key of REMOVED_FILTER_PARAMS) p.delete(key);
-    return p.toString();
-  }, [searchParams]).toString()}`;
+    return `/api/registrations/export?${p.toString()}`;
+  }, [searchParams, search]);
 
   const filterOptions = (key: string): string[] => {
     if (key === "ageGroup") return options.data?.ageGroups ?? [];
@@ -182,10 +184,13 @@ export function RegistrationTable({ canDelete = false }: { canDelete?: boolean }
       </section>
 
       <div className="premium-card p-4">
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div><p className="text-sm font-semibold text-slate-950">Search &amp; refine</p><p className="mt-0.5 text-xs text-slate-500">Find any registration and narrow what you need.</p></div>
-          <div className="hidden items-center gap-1.5 text-xs font-semibold text-slate-500 sm:flex"><span className={`h-1.5 w-1.5 rounded-full bg-emerald-400 ${query.isFetching ? "animate-pulse" : ""}`} />{query.isFetching ? "Syncing…" : "Auto-updating · no reload needed"}</div>
-          {activeFilterCount > 0 && <button type="button" onClick={clearFilters} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"><X className="h-3.5 w-3.5" />Clear {activeFilterCount} filter{activeFilterCount === 1 ? "" : "s"}</button>}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="hidden items-center gap-1.5 text-xs font-semibold text-slate-500 sm:flex"><span className={`h-1.5 w-1.5 rounded-full bg-emerald-400 ${query.isFetching ? "animate-pulse" : ""}`} />{query.isFetching ? "Syncing…" : "Auto-updating · no reload needed"}</div>
+            {activeFilterCount > 0 && <button type="button" onClick={clearFilters} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 sm:min-h-9"><X className="h-3.5 w-3.5" aria-hidden="true" />Clear {activeFilterCount} filter{activeFilterCount === 1 ? "" : "s"}</button>}
+            <a href={exportUrl} download aria-label={`Export filtered registrations to Excel (${total.toLocaleString()} matching)`} title="Download the currently filtered registrations as an Excel file" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 transition hover:border-sky-300 hover:bg-sky-100 sm:min-h-9"><Download className="h-3.5 w-3.5" aria-hidden="true" />Export filtered{activeFilterCount > 0 ? ` (${total.toLocaleString()})` : ""}</a>
+          </div>
         </div>
         <div className="grid gap-3 lg:grid-cols-4">
           <label className="relative lg:col-span-2"><span className="sr-only">Search registrations</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, contact number or email…" className="premium-input h-10 w-full pl-9 pr-3 text-sm" /></label>

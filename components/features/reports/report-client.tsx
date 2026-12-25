@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Cell, Label, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BadgeCheck, CalendarDays, Clock3, Download, FileText, LayoutGrid, LoaderCircle, ShieldCheck, TrendingDown, TrendingUp, User, Users } from "lucide-react";
 import { HEADCOUNT_CATEGORIES, type HeadcountCategory } from "@/lib/headcount-data";
-import type { AgeGroupStat, AltarCallBreakdown, DayVerification, HeadcountRange, HeadcountRanges, MembershipBreakdown, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
+import type { AgeGroupStat, AltarCallBreakdown, DayVerification, HeadcountDay, HeadcountRange, HeadcountRanges, HeatmapCell, MembershipBreakdown, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
 import { REPORT_CATEGORIES } from "@/lib/reports";
 
 /* Hallmark · genre: modern-minimal · macrostructure: Report · theme: project-blue · enrichment: none · contrast: pass (40–41) · responsive: pass (34, 49–53) */
@@ -19,6 +19,7 @@ type ReportData = {
   dayVerified: DayVerification;
   heatmap: VerificationHeatmap;
   headcountRanges: HeadcountRanges;
+  headcountDay: HeadcountDay;
   altarCall: AltarCallBreakdown;
   membership: MembershipBreakdown;
   ageGroups: AgeGroupStat[];
@@ -66,6 +67,38 @@ function heatCellStyle(count: number, max: number): React.CSSProperties {
     backgroundColor: `color-mix(in srgb, var(--secondary) ${strength}%, white)`,
     color: ratio > 0.55 ? "#ffffff" : "#0b1f3a",
   };
+}
+
+function isDarkHeatCell(count: number, max: number): boolean {
+  return count > 0 && max > 0 && count / max > 0.5;
+}
+
+function HeatmapTile({ cell, max, name, day, compact = false }: { cell: HeatmapCell; max: number; name: string; day: string; compact?: boolean }) {
+  const count = cell.total;
+  const dark = isDarkHeatCell(count, max);
+  const genderTotal = Math.max(1, cell.male + cell.female + cell.other);
+  return (
+    <div
+      className={`flex w-full flex-col items-center justify-center rounded-[1rem] text-center shadow-[inset_0_1px_0_rgba(255,255,255,.4)] ring-1 ring-inset ring-white/30 transition-transform duration-200 hover:-translate-y-0.5 ${compact ? "min-h-[54px] px-1 py-1.5" : "min-h-[68px] min-w-[86px] px-2 py-2.5"}`}
+      style={heatCellStyle(count, max)}
+      title={`${name} · ${formatShortDate(day)} · ${count} verified (${cell.male} male, ${cell.female} female)`}
+    >
+      {count ? (
+        <>
+          <span className={`font-black leading-none tabular-nums ${compact ? "text-[12px]" : "text-[18px]"} ${dark ? "text-white" : "text-[#0b1f3a]"}`}>{count}</span>
+          <span className={`mt-1 flex items-center justify-center gap-1 font-bold tabular-nums ${compact ? "text-[7.5px]" : "text-[9px]"} ${dark ? "text-white/90" : "text-slate-600"}`}>
+            <span className="inline-flex items-center gap-0.5"><span className={`${compact ? "h-1 w-1" : "h-1.5 w-1.5"} rounded-full ${dark ? "bg-sky-200" : "bg-sky-500"}`} aria-hidden="true" />M{cell.male}</span>
+            <span className={`${dark ? "text-white/35" : "text-slate-300"}`} aria-hidden="true">/</span>
+            <span className="inline-flex items-center gap-0.5"><span className={`${compact ? "h-1 w-1" : "h-1.5 w-1.5"} rounded-full ${dark ? "bg-rose-200" : "bg-rose-500"}`} aria-hidden="true" />F{cell.female}</span>
+          </span>
+          <span className={`mt-1.5 flex h-1 w-full ${compact ? "max-w-[32px]" : "max-w-[56px]"} overflow-hidden rounded-full ${dark ? "bg-white/25" : "bg-slate-200/80"}`} aria-hidden="true">
+            {cell.male > 0 && <span className={`h-full ${dark ? "bg-sky-200" : "bg-sky-500"}`} style={{ width: `${(cell.male / genderTotal) * 100}%` }} />}
+            {cell.female > 0 && <span className={`h-full ${dark ? "bg-rose-200" : "bg-rose-500"}`} style={{ width: `${(cell.female / genderTotal) * 100}%` }} />}
+          </span>
+        </>
+      ) : <span className={`${compact ? "text-[12px]" : "text-[15px]"} font-medium text-slate-300`}>·</span>}
+    </div>
+  );
 }
 
 function SectionHeading({ id, icon: Icon, title, hint }: { id: string; icon: typeof BadgeCheck; title: string; hint: string }) {
@@ -172,7 +205,10 @@ export function ReportClient() {
   const effectiveDate = date || report?.date || localDateKey(new Date());
   const verified = report?.verified ?? { total: 0, male: 0, female: 0, byCategory: { ADULT: { total: 0, male: 0, female: 0 }, YOUTH: { total: 0, male: 0, female: 0 }, CHILDREN: { total: 0, male: 0, female: 0 }, CAMPUS: { total: 0, male: 0, female: 0 } } };
   const dayVerified = report?.dayVerified ?? { date: effectiveDate, total: 0, male: 0, female: 0 };
-  const heatmap = report?.heatmap ?? { days: [], dayTotals: {}, groups: [], maxCell: 0 };
+  const emptyHeat: HeatmapCell = { total: 0, male: 0, female: 0, other: 0 };
+  const heatmap: VerificationHeatmap = report?.heatmap ?? { days: [], dayTotals: {}, totals: emptyHeat, groups: [], maxCell: 0 };
+  const zeroHeadcountCategory = { male: 0, female: 0, total: 0 };
+  const headcountDay: HeadcountDay = report?.headcountDay ?? { date: effectiveDate, total: 0, male: 0, female: 0, byCategory: { ADULT: zeroHeadcountCategory, YOUTH: zeroHeadcountCategory, CHILDREN: zeroHeadcountCategory, CAMPUS: zeroHeadcountCategory } };
   const ageGroups = report?.ageGroups ?? [];
   const altarCall: AltarCallBreakdown = report?.altarCall ?? { male: 0, female: 0, total: 0, byDay: [], byCategory: { ADULT: { male: 0, female: 0, total: 0 }, YOUTH: { male: 0, female: 0, total: 0 }, CHILDREN: { male: 0, female: 0, total: 0 }, CAMPUS: { male: 0, female: 0, total: 0 } } };
   const membership: MembershipBreakdown = report?.membership ?? { members: 0, nonMembers: 0, total: 0 };
@@ -231,7 +267,7 @@ export function ReportClient() {
         <>
           <section aria-labelledby="report-verification-heading" className="space-y-3">
             <SectionHeading id="report-verification-heading" icon={BadgeCheck} title="Verification performance" hint="Confirmed attendees overall, by category and for the selected day" />
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid gap-4 lg:grid-cols-4">
               <article className="report-avoid-break premium-card relative overflow-hidden p-5 sm:p-6 lg:col-span-2">
                 <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-sky-400 via-blue-600 to-cyan-400" />
                 <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-sky-400/10 blur-3xl" />
@@ -260,6 +296,19 @@ export function ReportClient() {
                   <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.95rem] bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-[0_16px_30px_-14px_rgba(13,148,136,.7)]"><CalendarDays className="h-5 w-5" /></span>
                 </div>
                 <div className="mt-5"><MaleFemaleTiles male={dayVerified.male} female={dayVerified.female} total={dayVerified.total} /></div>
+              </article>
+
+              <article className="report-avoid-break premium-card relative overflow-hidden p-5 sm:p-6">
+                <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-500" />
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Total headcount</p>
+                    <p className="mt-2.5 text-[2.6rem] font-black leading-none tracking-[-0.05em] tabular-nums text-slate-950">{headcountDay.total.toLocaleString()}</p>
+                    <p className="mt-1.5 text-[11px] font-semibold text-slate-500">{formatLongDate(effectiveDate)}</p>
+                  </div>
+                  <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.95rem] bg-gradient-to-br from-cyan-500 to-sky-600 text-white shadow-[0_16px_30px_-14px_rgba(2,132,199,.7)]"><Users className="h-5 w-5" /></span>
+                </div>
+                <div className="mt-5"><MaleFemaleTiles male={headcountDay.male} female={headcountDay.female} total={headcountDay.total} /></div>
               </article>
             </div>
 
@@ -292,16 +341,23 @@ export function ReportClient() {
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="report-heatmap-heading" className="flex items-center gap-2 text-[12px] font-semibold tracking-[-0.01em] text-slate-900"><span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-blue-600" aria-hidden="true" />Group breakdown vs daily verification</h2>
-                <p className="mt-1 text-[11px] text-slate-500">Verified attendees by group across every day with verification activity.</p>
+                <p className="mt-1 text-[11px] text-slate-500">Verified attendees by group and day, with male and female breakdown inside every cell.</p>
               </div>
               {heatmap.days.length > 0 && (
-                <div className="flex items-center gap-2 text-[10px] font-semibold text-slate-500" aria-label="Heatmap intensity legend">
-                  <span>Fewer</span>
-                  <span className="flex items-center gap-1" aria-hidden="true">
-                    {[0.15, 0.35, 0.55, 0.75, 1].map((ratio) => <span key={ratio} className="h-3.5 w-5 rounded-[4px] border border-white shadow-sm" style={heatCellStyle(Math.max(1, Math.round(ratio * 8)), 8)} />)}
+                <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold text-slate-500">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50/70 px-2.5 py-1 text-blue-700">
+                    <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-sky-500" aria-hidden="true" />Male {heatmap.totals.male}</span>
+                    <span className="text-blue-200" aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 text-rose-600"><span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />Female {heatmap.totals.female}</span>
                   </span>
-                  <span>More</span>
-                  <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 tabular-nums text-slate-600">peak {heatmap.maxCell}</span>
+                  <div className="flex items-center gap-2" aria-label="Heatmap intensity legend">
+                    <span>Fewer</span>
+                    <span className="flex items-center gap-1" aria-hidden="true">
+                      {[0.15, 0.35, 0.55, 0.75, 1].map((ratio) => <span key={ratio} className="h-3.5 w-5 rounded-[4px] border border-white shadow-sm" style={heatCellStyle(Math.max(1, Math.round(ratio * 8)), 8)} />)}
+                    </span>
+                    <span>More</span>
+                    <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 tabular-nums text-slate-600">peak {heatmap.maxCell}</span>
+                  </div>
                 </div>
               )}
             </div>
@@ -310,8 +366,8 @@ export function ReportClient() {
             ) : (
               <>
                 {/* Mobile: every day fits on screen — no sideways scrolling */}
-                <div className="space-y-2 sm:hidden print:hidden" aria-label="Group by daily verification heatmap">
-                  <div className="grid gap-1.5" style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${heatmap.days.length}, minmax(0,1fr))` }}>
+                <div className="space-y-2.5 sm:hidden print:hidden" aria-label="Group by daily verification heatmap">
+                  <div className="grid gap-1.5" style={{ gridTemplateColumns: `minmax(0,1.35fr) repeat(${heatmap.days.length}, minmax(0,1fr))` }}>
                     <span className="self-end text-[8px] font-bold uppercase tracking-[0.12em] text-slate-400">Group</span>
                     {heatmap.days.map((day) => {
                       const [dayNumber, month] = formatShortDate(day).split(" ");
@@ -319,54 +375,97 @@ export function ReportClient() {
                     })}
                   </div>
                   {heatmap.groups.map((group) => (
-                    <div key={group.name} className="rounded-xl border border-[var(--border)] bg-white p-2">
-                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <div key={group.name} className="rounded-2xl border border-[var(--border)] bg-gradient-to-b from-white to-slate-50/70 p-2.5 shadow-sm">
+                      <div className="mb-2 flex items-center justify-between gap-2">
                         <span className="truncate text-[11px] font-semibold text-slate-800">{group.name}</span>
-                        <span className="shrink-0 text-[10px] font-bold tabular-nums text-slate-500">{group.total.toLocaleString()} total</span>
+                        <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[9px] font-bold tabular-nums text-slate-600 ring-1 ring-[var(--border)]">{group.total.toLocaleString()} total</span>
                       </div>
                       <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${heatmap.days.length}, minmax(0,1fr))` }}>
-                        {heatmap.days.map((day) => {
-                          const count = group.cells[day] ?? 0;
-                          return <span key={day} className="flex h-8 items-center justify-center rounded-lg text-[11px] font-bold tabular-nums" style={heatCellStyle(count, heatmap.maxCell)} aria-label={`${group.name}, ${formatShortDate(day)}: ${count} verified`}>{count || "·"}</span>;
-                        })}
+                        {heatmap.days.map((day) => <HeatmapTile key={day} cell={group.cells[day] ?? emptyHeat} max={heatmap.maxCell} name={group.name} day={day} compact />)}
                       </div>
                     </div>
                   ))}
-                  <div className="rounded-xl bg-[#0b1f3a] px-2.5 py-2 text-white">
-                    <div className="mb-1.5 flex items-center justify-between gap-2"><span className="text-[9px] font-bold uppercase tracking-[0.14em] text-sky-200">All groups</span><span className="shrink-0 text-[10px] font-bold tabular-nums">{verified.total.toLocaleString()} total</span></div>
+                  <div className="rounded-2xl bg-gradient-to-r from-[#0b1f3a] to-[#143a67] p-2.5 text-white shadow-sm">
+                    <div className="mb-2 flex items-center justify-between gap-2"><span className="text-[9px] font-bold uppercase tracking-[0.14em] text-sky-200">All groups</span><span className="shrink-0 text-[10px] font-bold tabular-nums">{heatmap.totals.total.toLocaleString()} total</span></div>
                     <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${heatmap.days.length}, minmax(0,1fr))` }}>
-                      {heatmap.days.map((day) => <span key={day} className="flex h-7 items-center justify-center rounded-lg bg-white/10 text-[11px] font-bold tabular-nums">{heatmap.dayTotals[day] ?? 0}</span>)}
+                      {heatmap.days.map((day) => {
+                        const cell = heatmap.dayTotals[day] ?? emptyHeat;
+                        return (
+                          <div key={day} className="flex min-h-[44px] flex-col items-center justify-center rounded-xl bg-white/10 px-1 py-1.5 text-center">
+                            <span className="text-[12px] font-black leading-none tabular-nums">{cell.total}</span>
+                            <span className="mt-1 text-[7.5px] font-bold tabular-nums text-sky-100/90">M{cell.male} / F{cell.female}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
 
                 {/* Tablet / desktop / print: full matrix */}
                 <div className="hidden overflow-x-auto pb-1 sm:block print:block print:overflow-visible">
-                  <table className="w-full min-w-[560px] border-separate border-spacing-1 text-[11px]" aria-label="Group by daily verification heatmap">
+                  <table className="w-full min-w-[720px] border-separate border-spacing-1.5 text-[11px]" aria-label="Group by daily verification heatmap with gender breakdown">
                     <thead>
                       <tr>
-                        <th scope="col" className="rounded-lg bg-slate-50 px-3 py-2 text-left text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">Group</th>
-                        {heatmap.days.map((day) => <th key={day} scope="col" className="rounded-lg bg-slate-50 px-2 py-2 text-center text-[9px] font-bold uppercase tracking-[0.1em] text-slate-500">{formatShortDate(day)}</th>)}
-                        <th scope="col" className="rounded-lg bg-slate-50 px-3 py-2 text-right text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">Total</th>
+                        <th scope="col" className="rounded-xl bg-gradient-to-b from-slate-50 to-slate-100/70 px-3 py-2.5 text-left text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">Group</th>
+                        {heatmap.days.map((day) => {
+                          const cell = heatmap.dayTotals[day] ?? emptyHeat;
+                          return (
+                            <th key={day} scope="col" className="rounded-xl bg-gradient-to-b from-slate-50 to-slate-100/70 px-2 py-2.5 text-center">
+                              <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-slate-600">{formatShortDate(day)}</span>
+                              <span className="mt-1 flex items-center justify-center gap-1.5 text-[9px] font-semibold tabular-nums text-slate-400">
+                                <span className="inline-flex items-center gap-1 text-sky-600"><span className="h-1.5 w-1.5 rounded-full bg-sky-500" aria-hidden="true" />{cell.male}</span>
+                                <span className="text-slate-300" aria-hidden="true">·</span>
+                                <span className="inline-flex items-center gap-1 text-rose-500"><span className="h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" />{cell.female}</span>
+                              </span>
+                            </th>
+                          );
+                        })}
+                        <th scope="col" className="rounded-xl bg-gradient-to-b from-slate-50 to-slate-100/70 px-3 py-2.5 text-right text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">Total</th>
                       </tr>
                     </thead>
                     <tbody>
                       {heatmap.groups.map((group) => (
-                        <tr key={group.name}>
-                          <th scope="row" className="sticky left-0 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-left text-[11px] font-semibold text-slate-800 [overflow-wrap:anywhere]">{group.name}</th>
-                          {heatmap.days.map((day) => {
-                            const count = group.cells[day] ?? 0;
-                            return <td key={day} className="rounded-lg px-2 py-2 text-center text-[11px] font-bold tabular-nums transition-colors" style={heatCellStyle(count, heatmap.maxCell)} title={`${group.name} · ${formatShortDate(day)} · ${count} verified`}>{count || "·"}</td>;
-                          })}
-                          <td className="rounded-lg border border-[var(--border)] bg-slate-50/70 px-3 py-2 text-right text-[11px] font-bold tabular-nums text-slate-900">{group.total.toLocaleString()}</td>
+                        <tr key={group.name} className="group/row">
+                          <th scope="row" className="min-w-[145px] max-w-[210px] rounded-xl border border-[var(--border)] bg-gradient-to-r from-white to-slate-50 px-3 py-2.5 text-left align-middle">
+                            <span className="block text-[12px] font-bold leading-snug text-slate-900 [overflow-wrap:anywhere]">{group.name}</span>
+                            <span className="mt-1 flex items-center gap-2.5 text-[9px] font-bold tabular-nums text-slate-500">
+                              <span className="inline-flex items-center gap-1 text-sky-700"><span className="h-1.5 w-1.5 rounded-full bg-sky-500" aria-hidden="true" />M {group.male}</span>
+                              <span className="inline-flex items-center gap-1 text-rose-600"><span className="h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" />F {group.female}</span>
+                            </span>
+                          </th>
+                          {heatmap.days.map((day) => <td key={day} className="p-0.5 align-middle"><HeatmapTile cell={group.cells[day] ?? emptyHeat} max={heatmap.maxCell} name={group.name} day={day} /></td>)}
+                          <td className="rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 text-right align-middle">
+                            <span className="block text-[16px] font-black leading-none tabular-nums text-slate-950">{group.total.toLocaleString()}</span>
+                            <span className="mt-1 block text-[9px] font-semibold tabular-nums text-slate-400">verified</span>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
                       <tr>
-                        <td className="rounded-lg bg-[#0b1f3a] px-3 py-2 text-left text-[9px] font-bold uppercase tracking-[0.14em] text-white">All groups</td>
-                        {heatmap.days.map((day) => <td key={day} className="rounded-lg bg-[#0b1f3a] px-2 py-2 text-center text-[11px] font-bold tabular-nums text-white">{heatmap.dayTotals[day] ?? 0}</td>)}
-                        <td className="rounded-lg bg-[#0b1f3a] px-3 py-2 text-right text-[11px] font-bold tabular-nums text-white">{verified.total.toLocaleString()}</td>
+                        <td className="rounded-xl bg-gradient-to-r from-[#0b1f3a] to-[#143a67] px-3 py-2.5 text-left">
+                          <span className="block text-[9px] font-bold uppercase tracking-[0.14em] text-sky-200">All groups</span>
+                          <span className="mt-1 flex items-center gap-2.5 text-[9px] font-bold tabular-nums text-white/85"><span className="text-sky-200">M {heatmap.totals.male}</span><span className="text-rose-200">F {heatmap.totals.female}</span></span>
+                        </td>
+                        {heatmap.days.map((day) => {
+                          const cell = heatmap.dayTotals[day] ?? emptyHeat;
+                          return (
+                            <td key={day} className="p-0.5">
+                              <div className="flex min-h-[56px] flex-col items-center justify-center rounded-[1rem] bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2 py-2 text-center text-white shadow-sm">
+                                <span className="text-[16px] font-black leading-none tabular-nums">{cell.total}</span>
+                                <span className="mt-1 flex items-center justify-center gap-1.5 text-[8px] font-bold tabular-nums text-white/80">
+                                  <span className="inline-flex items-center gap-0.5"><span className="h-1 w-1 rounded-full bg-sky-300" aria-hidden="true" />{cell.male}</span>
+                                  <span className="text-white/30" aria-hidden="true">/</span>
+                                  <span className="inline-flex items-center gap-0.5"><span className="h-1 w-1 rounded-full bg-rose-300" aria-hidden="true" />{cell.female}</span>
+                                </span>
+                              </div>
+                            </td>
+                          );
+                        })}
+                        <td className="rounded-xl bg-gradient-to-r from-[#0b1f3a] to-[#143a67] px-3 py-2.5 text-right text-white">
+                          <span className="block text-[16px] font-black tabular-nums">{heatmap.totals.total.toLocaleString()}</span>
+                          <span className="mt-1 block text-[9px] font-semibold text-sky-200">total verified</span>
+                        </td>
                       </tr>
                     </tfoot>
                   </table>
