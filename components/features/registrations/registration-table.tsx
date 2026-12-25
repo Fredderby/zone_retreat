@@ -15,7 +15,7 @@ type RegistrationRow = { [key: string]: string | number | boolean | null };
 type FilterOptions = { regions: string[]; districts: string[]; assemblies: string[]; ageGroups: string[]; churchStatuses: string[] };
 
 const REMOVED_FILTER_PARAMS = ["district", "assembly", "churchStatus"] as const;
-const CLEAR_FILTER_PARAMS = ["q", "gender", "ageGroup", "region", "verified", ...REMOVED_FILTER_PARAMS] as const;
+const CLEAR_FILTER_PARAMS = ["q", "category", "ageGroup", "region", "verified", ...REMOVED_FILTER_PARAMS] as const;
 const PAGE_SIZE_OPTIONS = ["10", "20", "50", "100"];
 const LIVE_REFRESH_MS = 5000;
 
@@ -31,7 +31,7 @@ const columns = [
 ] as const;
 
 const filters = [
-  ["gender", "All genders", [["MALE", "Male"], ["FEMALE", "Female"], ["UNKNOWN", "Unknown"]]],
+  ["category", "All categories", [["Adult", "Adult"], ["Youth", "Youth"], ["Children", "Children"], ["Campus", "Campus"]]],
   ["ageGroup", "All age groups", null],
   ["region", "All regions", null],
   ["verified", "Verification: all", [["verified", "Verified"], ["unverified", "Unverified"]]],

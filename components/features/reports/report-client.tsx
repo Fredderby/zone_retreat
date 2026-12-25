@@ -418,7 +418,7 @@ export function ReportClient() {
                 <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-500" />
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Total headcount</p>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Highest daily headcount</p>
                     <p className="report-metric-value mt-2.5 text-[2.6rem] font-black leading-none tracking-[-0.05em] tabular-nums text-slate-950">{headcountDay.total.toLocaleString()}</p>
                     <p className="mt-1.5 text-[11px] font-semibold text-slate-500">{formatLongDate(effectiveDate)}</p>
                   </div>

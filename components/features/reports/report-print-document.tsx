@@ -268,7 +268,7 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
           <PrintCard className="p-3.5">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-slate-500">Total headcount</p>
+                <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-slate-500">Highest daily headcount</p>
                 <p className="mt-1.5 text-[28px] font-black leading-none tracking-[-0.04em] tabular-nums text-slate-950">{headcountDay.total.toLocaleString()}</p>
                 <p className="mt-1 text-[8.5px] font-semibold text-slate-500">{formatLongDate(date)}</p>
               </div>

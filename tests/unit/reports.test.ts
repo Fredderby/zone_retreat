@@ -83,7 +83,7 @@ describe("headcount ranges", () => {
     expect(selected.reduce((sum, e) => sum + e.total, 0)).toBe(30);
   });
 
-  it("computes total headcount for a selected day with male/female and category breakdown", () => {
+  it("computes highest daily headcount for a selected day with male/female and category breakdown", () => {
     const entries = [
       { ...base, id: "1", category: "ADULT", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 1", maleCount: 80, femaleCount: 70 },
       { ...base, id: "2", category: "ADULT", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 2", maleCount: 10, femaleCount: 10 },
@@ -93,12 +93,18 @@ describe("headcount ranges", () => {
       { ...base, id: "6", category: "ADULT", date: "2026-12-26", dayLabel: "Day 3", messageNumber: "Msg 1", maleCount: 100, femaleCount: 100 },
     ];
     const day = computeDayHeadcount(entries, "2026-12-25");
-    expect(day).toMatchObject({ date: "2026-12-25", total: 230, male: 122, female: 108 });
-    expect(day.byCategory.ADULT).toEqual({ total: 170, male: 90, female: 80 });
+    expect(day).toMatchObject({ date: "2026-12-25", total: 210, male: 112, female: 98 });
+    expect(day.byCategory.ADULT).toEqual({ total: 150, male: 80, female: 70 });
     expect(day.byCategory.YOUTH).toEqual({ total: 40, male: 20, female: 20 });
     expect(day.byCategory.CAMPUS).toEqual({ total: 20, male: 12, female: 8 });
     expect(day.byCategory.CHILDREN).toEqual({ total: 0, male: 0, female: 0 });
     expect(computeDayHeadcount(entries, "2026-12-24")).toMatchObject({ total: 0, male: 0, female: 0 });
+    const chartDay = computeDailyHighestHeadcount(entries).find((row) => row.date === "2026-12-25");
+    expect(day.total).toBe(chartDay?.total);
+    expect(chartDay).toBeTruthy();
+    const chartCategories = chartDay!.byCategory;
+    expect(day.male).toBe(chartCategories.ADULT.male + chartCategories.YOUTH.male + chartCategories.CHILDREN.male + chartCategories.CAMPUS.male);
+    expect(day.female).toBe(chartCategories.ADULT.female + chartCategories.YOUTH.female + chartCategories.CHILDREN.female + chartCategories.CAMPUS.female);
   });
 
   it("picks each category's highest message per day and sums categories into a daily total", () => {

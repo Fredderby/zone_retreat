@@ -172,6 +172,11 @@ export type HeadcountDay = {
   byCategory: Record<HeadcountCategory, AltarCallCategoryTotals>;
 };
 
+/**
+ * Headcount for a selected day uses the same rule as the daily highest-headcount
+ * chart: keep each category's highest message for that day, then sum categories.
+ * This keeps the report metric card and the chart bar identical.
+ */
 export function computeDayHeadcount(entries: HeadcountEntryLike[], date: string): HeadcountDay {
   const byCategory: Record<HeadcountCategory, AltarCallCategoryTotals> = {
     ADULT: { male: 0, female: 0, total: 0 },
@@ -179,23 +184,17 @@ export function computeDayHeadcount(entries: HeadcountEntryLike[], date: string)
     CHILDREN: { male: 0, female: 0, total: 0 },
     CAMPUS: { male: 0, female: 0, total: 0 },
   };
-  const result: HeadcountDay = { date, total: 0, male: 0, female: 0, byCategory };
-  for (const entry of selectDailyHeadcountEntries(entries)) {
-    if (entry.date !== date) continue;
-    const male = entry.maleCount ?? 0;
-    const female = entry.femaleCount ?? 0;
-    result.male += male;
-    result.female += female;
-    result.total += male + female;
-    const category = normalizeReportCategory(String(entry.category));
-    if (category) {
-      const bucket = byCategory[category];
-      bucket.male += male;
-      bucket.female += female;
-      bucket.total += male + female;
-    }
+  const day = computeDailyHighestHeadcount(entries).find((row) => row.date === date);
+  if (!day) return { date, total: 0, male: 0, female: 0, byCategory };
+  let male = 0;
+  let female = 0;
+  for (const category of REPORT_CATEGORIES) {
+    const peak = day.byCategory[category];
+    byCategory[category] = { male: peak.male, female: peak.female, total: peak.total };
+    male += peak.male;
+    female += peak.female;
   }
-  return result;
+  return { date, total: day.total, male, female, byCategory };
 }
 
 export type DailyCategoryPeak = { total: number; male: number; female: number; messageNumber: string; session: string };

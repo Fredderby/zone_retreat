@@ -47,6 +47,7 @@ export function registrationWhere(params: ListParams): Prisma.RegistrationWhereI
   if (params.district) where.normalizedDistrict = normalizedCategory(params.district) ?? undefined;
   if (params.assembly) where.normalizedLocalAssembly = normalizedCategory(params.assembly) ?? undefined;
   if (params.churchStatus) where.churchStatus = params.churchStatus as Prisma.RegistrationWhereInput["churchStatus"];
+  if (params.category) where.churchStatusRaw = { equals: params.category };
   if (params.verified === "verified") where.verificationStatus = "VERIFIED";
   if (params.verified === "unverified") where.verificationStatus = "UNVERIFIED";
   return where;

@@ -67,6 +67,7 @@ export const listParamsSchema = z.object({
   district: z.string().optional(),
   assembly: z.string().optional(),
   churchStatus: z.string().optional(),
+  category: z.string().optional(),
   verified: z.enum(["all", "verified", "unverified"]).optional(),
   sort: z.string().optional(),
   order: z.enum(["asc", "desc"]).optional(),
