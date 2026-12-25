@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeAgeGroupBreakdown,
   computeAltarCallBreakdown,
+  computeDailyHighestHeadcount,
   computeDayHeadcount,
   computeDayVerification,
   computeHeadcountRanges,
@@ -98,6 +99,31 @@ describe("headcount ranges", () => {
     expect(day.byCategory.CAMPUS).toEqual({ total: 20, male: 12, female: 8 });
     expect(day.byCategory.CHILDREN).toEqual({ total: 0, male: 0, female: 0 });
     expect(computeDayHeadcount(entries, "2026-12-24")).toMatchObject({ total: 0, male: 0, female: 0 });
+  });
+
+  it("picks each category's highest message per day and sums categories into a daily total", () => {
+    const entries = [
+      { ...base, id: "a1", category: "ADULT", date: "2026-12-24", dayLabel: "Day 1", messageNumber: "Msg 1", session: "Faith Clinic", maleCount: 100, femaleCount: 50 },
+      { ...base, id: "a2", category: "ADULT", date: "2026-12-24", dayLabel: "Day 1", messageNumber: "Msg 2", session: "Evening", maleCount: 80, femaleCount: 90 },
+      { ...base, id: "y1", category: "YOUTH", date: "2026-12-24", dayLabel: "Day 1", messageNumber: "Msg 1", session: "Youth", maleCount: 30, femaleCount: 40 },
+      { ...base, id: "b1", category: "ADULT", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 1", session: "Morning", maleCount: 120, femaleCount: 130 },
+      { ...base, id: "b2", category: "ADULT", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 2", session: "Evening", maleCount: 100, femaleCount: 100 },
+      { ...base, id: "c1", category: "CAMPUS", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 5", session: "Apologia", maleCount: 10, femaleCount: 5 },
+      { ...base, id: "c2", category: "CAMPUS", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 5", session: "Reality", maleCount: 12, femaleCount: 8 },
+      { ...base, id: "c3", category: "CAMPUS", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 6", session: "Evening", maleCount: 30, femaleCount: 25 },
+      { ...base, id: "y2", category: "YOUTH", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 1", session: "Youth", maleCount: 60, femaleCount: 50 },
+      { ...base, id: "ch1", category: "CHILDREN", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 1", session: "Children", maleCount: 40, femaleCount: 35 },
+    ];
+    const days = computeDailyHighestHeadcount(entries);
+    expect(days.map((d) => d.date)).toEqual(["2026-12-24", "2026-12-25"]);
+    expect(days[0]).toMatchObject({ date: "2026-12-24", dayLabel: "Day 1", total: 240 });
+    expect(days[0]?.byCategory.ADULT).toMatchObject({ total: 170, male: 80, female: 90, messageNumber: "Msg 2" });
+    expect(days[0]?.byCategory.YOUTH).toMatchObject({ total: 70 });
+    expect(days[0]?.byCategory.CHILDREN.total).toBe(0);
+    expect(days[1]).toMatchObject({ date: "2026-12-25", dayLabel: "Day 2", total: 490 });
+    expect(days[1]?.byCategory.ADULT).toMatchObject({ total: 250, messageNumber: "Msg 1" });
+    expect(days[1]?.byCategory.CAMPUS).toMatchObject({ total: 55, messageNumber: "Msg 6" });
+    expect(days[1]?.byCategory.CHILDREN).toMatchObject({ total: 75 });
   });
 
   it("computes min and max daily headcount independently for each category", () => {

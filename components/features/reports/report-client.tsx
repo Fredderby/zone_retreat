@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Cell, Label, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BadgeCheck, CalendarDays, Clock3, Download, FileText, LayoutGrid, LoaderCircle, ShieldCheck, TrendingDown, TrendingUp, User, Users } from "lucide-react";
+import { BadgeCheck, BarChart3, CalendarCheck, CalendarDays, Clock3, Download, FileText, Flame, LayoutGrid, LoaderCircle, ShieldCheck, TrendingDown, TrendingUp, User, UserCheck, Users } from "lucide-react";
 import { HEADCOUNT_CATEGORIES, type HeadcountCategory } from "@/lib/headcount-data";
-import type { AgeGroupStat, AltarCallBreakdown, DayVerification, HeadcountDay, HeadcountRange, HeadcountRanges, HeatmapCell, MembershipBreakdown, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
+import type { AgeGroupStat, AltarCallBreakdown, DailyHighestHeadcount, DayVerification, HeadcountDay, HeadcountRange, HeadcountRanges, HeatmapCell, MembershipBreakdown, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
 import { REPORT_CATEGORIES } from "@/lib/reports";
 
 /* Hallmark · genre: modern-minimal · macrostructure: Report · theme: project-blue · enrichment: none · contrast: pass (40–41) · responsive: pass (34, 49–53) */
@@ -18,8 +18,9 @@ type ReportData = {
   verified: VerifiedSummary;
   dayVerified: DayVerification;
   heatmap: VerificationHeatmap;
-  headcountRanges: HeadcountRanges;
   headcountDay: HeadcountDay;
+  headcountRanges: HeadcountRanges;
+  dailyHighestHeadcount: DailyHighestHeadcount[];
   altarCall: AltarCallBreakdown;
   membership: MembershipBreakdown;
   ageGroups: AgeGroupStat[];
@@ -103,15 +104,36 @@ function HeatmapTile({ cell, max, name, day, compact = false }: { cell: HeatmapC
 
 function SectionHeading({ id, icon: Icon, title, hint }: { id: string; icon: typeof BadgeCheck; title: string; hint: string }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-2 px-1">
-      <div>
-        <h2 id={id} className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
-          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm" aria-hidden="true"><Icon className="h-3.5 w-3.5" /></span>
-          {title}
-        </h2>
-        <p className="mt-1 pl-8 text-[11px] text-slate-400">{hint}</p>
+    <div className="flex items-end gap-3 px-1">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0b1f3a] via-[#143a67] to-[#1d4ed8] text-white shadow-[0_16px_32px_-16px_rgba(11,31,58,.8)]" aria-hidden="true"><Icon className="h-4 w-4" /></span>
+        <div className="min-w-0">
+          <h2 id={id} className="text-[13px] font-black uppercase tracking-[0.16em] text-slate-900">{title}</h2>
+          <p className="mt-1 text-[11px] font-medium leading-relaxed text-slate-500">{hint}</p>
+        </div>
       </div>
+      <span className="mb-2 hidden h-px min-w-8 flex-1 bg-gradient-to-r from-[var(--border)] to-transparent sm:block" aria-hidden="true" />
     </div>
+  );
+}
+
+function ReportCard({ id, icon: Icon, title, subtitle, badge, children, className = "" }: { id: string; icon: typeof BadgeCheck; title: string; subtitle: string; badge?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section aria-labelledby={id} className={`report-avoid-break group relative overflow-hidden rounded-[1.5rem] border border-[var(--border)] bg-gradient-to-br from-white via-white to-[#f6faff] p-5 shadow-[0_28px_70px_-46px_rgba(15,31,51,.55)] sm:p-6 ${className}`}>
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-sky-400 via-blue-600 to-cyan-400" />
+      <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-sky-400/10 blur-3xl" />
+      <div className="relative mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 id={id} className="flex items-center gap-2.5 text-[12px] font-bold uppercase tracking-[0.12em] text-slate-800">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-[0_10px_20px_-10px_rgba(37,99,235,.7)]" aria-hidden="true"><Icon className="h-3.5 w-3.5" /></span>
+            {title}
+          </h3>
+          <p className="mt-2 pl-[2.375rem] text-[11px] leading-relaxed text-slate-500">{subtitle}</p>
+        </div>
+        {badge && <div className="ml-auto shrink-0">{badge}</div>}
+      </div>
+      <div className="relative">{children}</div>
+    </section>
   );
 }
 
@@ -134,17 +156,65 @@ function MaleFemaleTiles({ male, female, total }: { male: number; female: number
   );
 }
 
-type HeadcountChartRow = { name: string; min: number; max: number; minDate: string; maxDate: string; hasData: boolean };
+type DailyVerifiedRow = { date: string; name: string; total: number; male: number; female: number };
 
-function HeadcountTooltip({ active, payload, label }: { active?: boolean; payload?: { payload?: HeadcountChartRow }[]; label?: string | number }) {
+function DailyVerifiedTooltip({ active, payload }: { active?: boolean; payload?: { payload?: DailyVerifiedRow }[] }) {
   if (!active || !payload?.length) return null;
   const row = payload[0]?.payload;
   if (!row) return null;
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-white px-4 py-3 shadow-[0_20px_40px_-20px_rgba(15,23,42,.35)]">
-      <p className="text-[11px] font-bold text-slate-900">{label}</p>
-      <p className="mt-1 text-[11px] text-slate-500">Min: <strong className="tabular-nums text-slate-900">{row.min.toLocaleString()}</strong> <span className="text-slate-400">({formatShortDate(row.minDate)})</span></p>
-      <p className="mt-0.5 text-[11px] text-slate-500">Max: <strong className="tabular-nums text-slate-900">{row.max.toLocaleString()}</strong> <span className="text-slate-400">({formatShortDate(row.maxDate)})</span></p>
+    <div className="rounded-2xl border border-[var(--border)] bg-white/95 px-4 py-3 shadow-[0_24px_50px_-24px_rgba(15,23,42,.4)] backdrop-blur">
+      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{formatLongDate(row.date)}</p>
+      <p className="mt-1 text-xl font-black tabular-nums text-slate-950">{row.total.toLocaleString()} <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">verified</span></p>
+      <div className="mt-2 flex items-center gap-3 text-[10px] font-bold tabular-nums">
+        <span className="inline-flex items-center gap-1 text-sky-700"><span className="h-2 w-2 rounded-full bg-sky-500" aria-hidden="true" />Male {row.male}</span>
+        <span className="inline-flex items-center gap-1 text-rose-600"><span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />Female {row.female}</span>
+      </div>
+    </div>
+  );
+}
+
+type DailyHeadcountChartRow = {
+  date: string; name: string; total: number; adult: number; youth: number; children: number; campus: number;
+  byCategory: Record<HeadcountCategory, { total: number; male: number; female: number; messageNumber: string; session: string }>;
+};
+
+function DailyHeadcountTooltip({ active, payload }: { active?: boolean; payload?: { payload?: DailyHeadcountChartRow }[] }) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
+  const entries: [string, { total: number; male: number; female: number }][] = [
+    ["Adult", row.byCategory.ADULT], ["Youth", row.byCategory.YOUTH], ["Children", row.byCategory.CHILDREN], ["Campus", row.byCategory.CAMPUS],
+  ];
+  return (
+    <div className="rounded-2xl border border-[var(--border)] bg-white/95 px-4 py-3 shadow-[0_24px_50px_-24px_rgba(15,23,42,.4)] backdrop-blur">
+      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{row.name} · {formatShortDate(row.date)}</p>
+      <p className="mt-1 text-xl font-black tabular-nums text-slate-950">{row.total.toLocaleString()} <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">highest headcount</span></p>
+      <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[10px] font-semibold text-slate-500">
+        {entries.map(([label, peak]) => (
+          <div key={label} className="flex items-center justify-between gap-2">
+            <span>{label}</span>
+            <span className="font-bold tabular-nums text-slate-900">{peak.total.toLocaleString()} <span className="font-medium text-slate-400">({peak.male}M/{peak.female}F)</span></span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type MinMaxHeadcountRow = { name: string; min: number; max: number; minDate: string; maxDate: string; hasData: boolean };
+
+function MinMaxHeadcountTooltip({ active, payload, label }: { active?: boolean; payload?: { payload?: MinMaxHeadcountRow }[]; label?: string | number }) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
+  return (
+    <div className="rounded-2xl border border-[var(--border)] bg-white/95 px-4 py-3 shadow-[0_24px_50px_-24px_rgba(15,23,42,.4)] backdrop-blur">
+      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{label}</p>
+      <div className="mt-1.5 space-y-1 text-[11px] font-semibold text-slate-500">
+        <p className="flex items-center justify-between gap-4"><span>Min daily headcount</span><span className="font-bold tabular-nums text-slate-900">{row.min.toLocaleString()} <span className="font-medium text-slate-400">({formatShortDate(row.minDate)})</span></span></p>
+        <p className="flex items-center justify-between gap-4"><span>Max daily headcount</span><span className="font-bold tabular-nums text-slate-900">{row.max.toLocaleString()} <span className="font-medium text-slate-400">({formatShortDate(row.maxDate)})</span></span></p>
+      </div>
     </div>
   );
 }
@@ -172,16 +242,21 @@ function EmptyPanel({ message }: { message: string }) {
 function ReportSkeleton() {
   return (
     <div className="space-y-4" role="status" aria-label="Loading report">
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-4">
         <div className="h-64 animate-pulse rounded-[1.4rem] bg-slate-100 lg:col-span-2" />
+        <div className="h-64 animate-pulse rounded-[1.4rem] bg-slate-100" />
         <div className="h-64 animate-pulse rounded-[1.4rem] bg-slate-100" />
       </div>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => <div key={i} className="h-36 animate-pulse rounded-[1.2rem] bg-slate-100" />)}
       </div>
-      <div className="h-72 animate-pulse rounded-[1.4rem] bg-slate-100" />
       <div className="grid gap-4 xl:grid-cols-2">
-        {[0, 1, 2, 3].map((i) => <div key={i} className="h-80 animate-pulse rounded-[1.4rem] bg-slate-100" />)}
+        {[0, 1].map((i) => <div key={i} className="h-96 animate-pulse rounded-[1.5rem] bg-slate-100" />)}
+        <div className="h-80 animate-pulse rounded-[1.5rem] bg-slate-100 xl:col-span-2" />
+      </div>
+      <div className="h-72 animate-pulse rounded-[1.5rem] bg-slate-100" />
+      <div className="grid gap-4 xl:grid-cols-3">
+        {[0, 1, 2].map((i) => <div key={i} className="h-96 animate-pulse rounded-[1.5rem] bg-slate-100" />)}
       </div>
     </div>
   );
@@ -220,10 +295,30 @@ export function ReportClient() {
   const verifiedPct = share(verified.total, registeredTotal);
   const categoryLabel = (key: HeadcountCategory) => HEADCOUNT_CATEGORIES.find((entry) => entry.key === key)?.singular ?? key;
 
-  const headcountData = useMemo<HeadcountChartRow[]>(() => REPORT_CATEGORIES.map((key) => {
-    const range: HeadcountRange = report?.headcountRanges?.[key] ?? null;
+  const dailyHighest = report?.dailyHighestHeadcount ?? [];
+  const dailyVerifiedData: DailyVerifiedRow[] = heatmap.days.map((day) => {
+    const cell = heatmap.dayTotals[day] ?? emptyHeat;
+    return { date: day, name: formatShortDate(day), total: cell.total, male: cell.male, female: cell.female };
+  });
+  const dailyVerifiedTotal = dailyVerifiedData.reduce((sum, row) => sum + row.total, 0);
+  const dailyVerifiedPeak = dailyVerifiedData.reduce<DailyVerifiedRow | null>((best, row) => (!best || row.total > best.total ? row : best), null);
+  const dailyHeadcountData: DailyHeadcountChartRow[] = dailyHighest.map((day) => ({
+    date: day.date,
+    name: day.dayLabel,
+    total: day.total,
+    adult: day.byCategory.ADULT.total,
+    youth: day.byCategory.YOUTH.total,
+    children: day.byCategory.CHILDREN.total,
+    campus: day.byCategory.CAMPUS.total,
+    byCategory: day.byCategory,
+  }));
+  const hasDailyHeadcount = dailyHeadcountData.some((day) => day.total > 0);
+  const peakHeadcount = dailyHeadcountData.reduce<DailyHeadcountChartRow | null>((best, day) => (!best || day.total > best.total ? day : best), null);
+  const headcountRanges: HeadcountRanges = report?.headcountRanges ?? { ADULT: null, YOUTH: null, CHILDREN: null, CAMPUS: null };
+  const headcountData: MinMaxHeadcountRow[] = REPORT_CATEGORIES.map((key) => {
+    const range: HeadcountRange = headcountRanges[key];
     return { name: categoryLabel(key), min: range?.min ?? 0, max: range?.max ?? 0, minDate: range?.minDate ?? "", maxDate: range?.maxDate ?? "", hasData: Boolean(range) };
-  }), [report?.headcountRanges]);
+  });
   const hasHeadcount = headcountData.some((row) => row.hasData);
   const maxAgeCount = Math.max(1, ...ageGroups.map((group) => group.count));
 
@@ -241,7 +336,7 @@ export function ReportClient() {
             <div className="min-w-0">
               <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-sky-200"><span className="h-1.5 w-1.5 rounded-full bg-sky-300 shadow-[0_0_10px_rgba(125,211,252,.8)]" aria-hidden="true" />Executive report</p>
               <h1 className="mt-2 text-[1.75rem] font-semibold leading-[1.05] tracking-[-0.04em] [overflow-wrap:anywhere] sm:text-[2.5rem]">December 2026 Retreat</h1>
-              <p className="mt-2.5 max-w-2xl text-[13px] leading-relaxed text-sky-100/80">Verification performance, daily attendance movement and headcount ranges across every category.</p>
+              <p className="mt-2.5 max-w-2xl text-[13px] leading-relaxed text-sky-100/80">Executive overview of verification performance, daily attendance and peak headcount across every category.</p>
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-medium text-sky-100/70">
                 <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />Report day: <strong className="font-semibold text-white">{formatLongDate(effectiveDate)}</strong></span>
                 <span className="hidden h-1 w-1 rounded-full bg-sky-200/50 sm:block" aria-hidden="true" />
@@ -334,6 +429,111 @@ export function ReportClient() {
                   </article>
                 );
               })}
+            </div>
+          </section>
+
+          <section aria-labelledby="report-daily-heading" className="space-y-3">
+            <SectionHeading id="report-daily-heading" icon={BarChart3} title="Daily performance" hint="Daily verification totals, highest headcount and category min/max ranges" />
+            <div className="grid gap-4 xl:grid-cols-2">
+              <ReportCard id="report-daily-verified-heading" icon={CalendarCheck} title="Verified attendees by day" subtitle="Total verified attendance recorded each day." badge={dailyVerifiedTotal > 0 ? <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700">Peak {dailyVerifiedPeak?.total.toLocaleString() ?? 0} · {dailyVerifiedPeak ? formatShortDate(dailyVerifiedPeak.date) : "—"}</span> : undefined}>
+                {dailyVerifiedTotal === 0 ? (
+                  <EmptyPanel message="No verifications recorded yet. Daily verified totals will appear here as attendees are verified." />
+                ) : (
+                  <>
+                    <div className="h-72 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={dailyVerifiedData} margin={{ top: 28, right: 10, left: -4, bottom: 4 }}>
+                          <defs>
+                            <linearGradient id="reportVerifiedBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--ring)" stopOpacity={0.95} /><stop offset="100%" stopColor="var(--secondary)" stopOpacity={0.55} /></linearGradient>
+                            <linearGradient id="reportVerifiedPeak" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--primary)" /><stop offset="100%" stopColor="var(--secondary)" stopOpacity={0.9} /></linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                          <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit", fontWeight: 600 }} tickLine={false} axisLine={false} tickMargin={10} />
+                          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit" }} tickLine={false} axisLine={false} width={40} />
+                          <Tooltip content={<DailyVerifiedTooltip />} cursor={{ fill: "rgba(37,99,235,0.06)", radius: 12 }} />
+                          <Bar dataKey="total" radius={[10, 10, 4, 4]} maxBarSize={64} animationDuration={700}>
+                            {dailyVerifiedData.map((entry) => <Cell key={entry.date} fill={dailyVerifiedPeak && entry.date === dailyVerifiedPeak.date ? "url(#reportVerifiedPeak)" : "url(#reportVerifiedBar)"} />)}
+                            <LabelList dataKey="total" position="top" offset={8} fill="var(--primary)" fontSize={12} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-slate-50/70 px-3.5 py-2.5 text-[10px] font-semibold text-slate-500">
+                      <span>Daily average <strong className="text-slate-900">{Math.round(dailyVerifiedTotal / Math.max(1, dailyVerifiedData.length)).toLocaleString()}</strong></span>
+                      <span className="inline-flex items-center gap-2"><span className="inline-flex items-center gap-1 text-sky-700"><span className="h-1.5 w-1.5 rounded-full bg-sky-500" aria-hidden="true" />Male {heatmap.totals.male}</span><span className="text-slate-300" aria-hidden="true">·</span><span className="inline-flex items-center gap-1 text-rose-600"><span className="h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" />Female {heatmap.totals.female}</span></span>
+                    </div>
+                  </>
+                )}
+              </ReportCard>
+
+              <ReportCard id="report-headcount-heading" icon={BarChart3} title="Highest daily headcount" subtitle="Each day's highest message count is picked per category, then categories are summed into one daily total." badge={peakHeadcount && hasDailyHeadcount ? <span className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-[10px] font-bold text-sky-700">Peak {peakHeadcount.total.toLocaleString()} · {peakHeadcount.name}</span> : undefined}>
+                {!hasDailyHeadcount ? (
+                  <EmptyPanel message="No headcount entries yet. Daily highest headcount totals will appear here once attendance is recorded." />
+                ) : (
+                  <>
+                    <div className="h-72 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={dailyHeadcountData} margin={{ top: 28, right: 10, left: -4, bottom: 4 }}>
+                          <defs>
+                            <linearGradient id="reportHeadcountBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-3)" stopOpacity={0.95} /><stop offset="100%" stopColor="var(--secondary)" stopOpacity={0.55} /></linearGradient>
+                            <linearGradient id="reportHeadcountPeak" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--primary)" /><stop offset="100%" stopColor="var(--secondary)" /></linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                          <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit", fontWeight: 600 }} tickLine={false} axisLine={false} tickMargin={10} />
+                          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit" }} tickLine={false} axisLine={false} width={40} />
+                          <Tooltip content={<DailyHeadcountTooltip />} cursor={{ fill: "rgba(37,99,235,0.06)", radius: 12 }} />
+                          <Bar dataKey="total" radius={[10, 10, 4, 4]} maxBarSize={64} animationDuration={700}>
+                            {dailyHeadcountData.map((entry) => <Cell key={entry.date} fill={peakHeadcount && entry.date === peakHeadcount.date ? "url(#reportHeadcountPeak)" : "url(#reportHeadcountBar)"} />)}
+                            <LabelList dataKey="total" position="top" offset={8} fill="var(--primary)" fontSize={12} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-slate-50/70 px-3.5 py-2.5 text-[10px] font-semibold text-slate-500">
+                      <span>Peak day <strong className="text-slate-900">{peakHeadcount?.name ?? "—"}</strong> ({peakHeadcount ? formatShortDate(peakHeadcount.date) : "—"})</span>
+                      <span>Recorded days <strong className="text-slate-900">{dailyHeadcountData.length}</strong></span>
+                    </div>
+                    <p className="mt-2 text-[10px] leading-relaxed text-slate-400">Each day: highest message headcount per category (Adult, Youth, Children, Campus) — repeated message numbers counted once — summed into the daily total.</p>
+                  </>
+                )}
+              </ReportCard>
+
+              <ReportCard
+                id="report-minmax-heading"
+                icon={TrendingUp}
+                title="Min & max daily headcount by category"
+                subtitle="Minimum and maximum daily attendance totals recorded for each category."
+                className="xl:col-span-2"
+                badge={<div className="flex items-center gap-2 text-[10px] font-bold"><span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-sky-700"><TrendingDown className="h-3 w-3" aria-hidden="true" />Min</span><span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-blue-700"><TrendingUp className="h-3 w-3" aria-hidden="true" />Max</span></div>}
+              >
+                {!hasHeadcount ? (
+                  <EmptyPanel message="No headcount entries yet. Min and max daily headcount will appear here once attendance is recorded." />
+                ) : (
+                  <>
+                    <div className="h-72 w-full sm:h-80">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={headcountData} margin={{ top: 24, right: 12, left: -4, bottom: 4 }} barGap={6}>
+                          <defs>
+                            <linearGradient id="reportMinHeadcountBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-3)" stopOpacity={0.85} /><stop offset="100%" stopColor="var(--secondary)" stopOpacity={0.35} /></linearGradient>
+                            <linearGradient id="reportMaxHeadcountBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--primary)" /><stop offset="100%" stopColor="var(--secondary)" /></linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                          <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit", fontWeight: 600 }} tickLine={false} axisLine={false} tickMargin={10} />
+                          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit" }} tickLine={false} axisLine={false} width={40} />
+                          <Tooltip content={<MinMaxHeadcountTooltip />} cursor={{ fill: "rgba(37,99,235,0.06)", radius: 12 }} />
+                          <Bar dataKey="min" name="Min daily headcount" fill="url(#reportMinHeadcountBar)" radius={[8, 8, 0, 0]} maxBarSize={46}>
+                            <LabelList dataKey="min" position="top" offset={8} fill="#64748b" fontSize={11} fontWeight={700} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
+                          </Bar>
+                          <Bar dataKey="max" name="Max daily headcount" fill="url(#reportMaxHeadcountBar)" radius={[8, 8, 0, 0]} maxBarSize={46}>
+                            <LabelList dataKey="max" position="top" offset={8} fill="var(--primary)" fontSize={11} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <p className="mt-2 text-[10px] leading-relaxed text-slate-400">Repeated message numbers for the same category and day are counted once — the entry with the highest recorded total is selected, never summed twice.</p>
+                  </>
+                )}
+              </ReportCard>
             </div>
           </section>
 
@@ -475,52 +675,9 @@ export function ReportClient() {
           </section>
 
           <section aria-labelledby="report-charts-heading" className="space-y-3">
-            <SectionHeading id="report-charts-heading" icon={LayoutGrid} title="Attendance & demographics" hint="Daily headcount ranges, altar call responses, membership split and verified age groups" />
-            <div className="grid gap-4 xl:grid-cols-2">
-              <section className="report-avoid-break premium-card p-5 sm:p-6" aria-labelledby="report-headcount-heading">
-                <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-                  <div>
-                    <h3 id="report-headcount-heading" className="flex items-center gap-2 text-[12px] font-semibold tracking-[-0.01em] text-slate-900"><span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-blue-600" aria-hidden="true" />Min & max daily headcount by category</h3>
-                    <p className="mt-1 text-[11px] text-slate-500">Minimum and maximum daily attendance totals recorded for each category.</p>
-                  </div>
-                  <div className="flex items-center gap-3 text-[10px] font-semibold text-slate-500">
-                    <span className="inline-flex items-center gap-1.5"><TrendingDown className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />Min</span>
-                    <span className="inline-flex items-center gap-1.5"><TrendingUp className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />Max</span>
-                  </div>
-                </div>
-                {!hasHeadcount ? (
-                  <EmptyPanel message="No headcount entries yet. Min and max daily headcount will appear here once attendance is recorded." />
-                ) : (
-                  <>
-                    <div className="h-72 w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={headcountData} margin={{ top: 24, right: 8, left: 0, bottom: 4 }} barGap={4}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                          <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit" }} tickLine={false} axisLine={false} tickMargin={8} />
-                          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit" }} tickLine={false} axisLine={false} width={36} />
-                          <Tooltip content={<HeadcountTooltip />} cursor={{ fill: "rgba(37,99,235,0.05)" }} />
-                          <Bar dataKey="min" name="Min daily headcount" fill="var(--chart-4)" radius={[6, 6, 0, 0]} maxBarSize={42}>
-                            <LabelList dataKey="min" position="top" offset={6} fill="#64748b" fontSize={10} fontWeight={700} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
-                          </Bar>
-                          <Bar dataKey="max" name="Max daily headcount" fill="var(--secondary)" radius={[6, 6, 0, 0]} maxBarSize={42}>
-                            <LabelList dataKey="max" position="top" offset={6} fill="#0b1f3a" fontSize={10} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
-                          </Bar>
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                    <p className="mt-2 text-[10px] leading-relaxed text-slate-400">Repeated message numbers for the same category and day are counted once — the entry with the highest recorded total is selected, never summed twice.</p>
-                  </>
-                )}
-              </section>
-
-              <section className="report-avoid-break premium-card p-5 sm:p-6" aria-labelledby="report-altar-heading">
-                <div className="mb-4 flex items-start justify-between gap-3">
-                  <div>
-                    <h3 id="report-altar-heading" className="flex items-center gap-2 text-[12px] font-semibold tracking-[-0.01em] text-slate-900"><span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-blue-600" aria-hidden="true" />Altar call breakdown</h3>
-                    <p className="mt-1 text-[11px] text-slate-500">Male and female responses recorded across headcount messages.</p>
-                  </div>
-                  <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">{altarCall.total.toLocaleString()} total</span>
-                </div>
+            <SectionHeading id="report-charts-heading" icon={LayoutGrid} title="Attendance & community" hint="Altar call responses, membership split and verified age groups" />
+            <div className="grid gap-4 xl:grid-cols-3">
+              <ReportCard id="report-altar-heading" icon={Flame} title="Altar call breakdown" subtitle="Male and female responses recorded across headcount messages." badge={<span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">{altarCall.total.toLocaleString()} total</span>}>
                 {altarCall.total === 0 ? (
                   <EmptyPanel message="No altar call responses recorded yet. Male and female totals will appear here as headcount entries are recorded." />
                 ) : (
@@ -566,16 +723,9 @@ export function ReportClient() {
                     <p className="mt-3 text-[10px] leading-relaxed text-slate-400">Repeated message numbers for the same category and day are counted once, matching the headcount rule.</p>
                   </>
                 )}
-              </section>
+              </ReportCard>
 
-              <section className="report-avoid-break premium-card p-5 sm:p-6" aria-labelledby="report-membership-heading">
-                <div className="mb-2 flex items-start justify-between gap-3">
-                  <div>
-                    <h3 id="report-membership-heading" className="flex items-center gap-2 text-[12px] font-semibold tracking-[-0.01em] text-slate-900"><span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-blue-600" aria-hidden="true" />Verified Members vs Non-Members</h3>
-                    <p className="mt-1 text-[11px] text-slate-500">All role statuses except Non-Member are grouped as Members.</p>
-                  </div>
-                  <span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">{membership.total.toLocaleString()} verified</span>
-                </div>
+              <ReportCard id="report-membership-heading" icon={Users} title="Verified Members vs Non-Members" subtitle="All role statuses except Non-Member are grouped as Members." badge={<span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">{membership.total.toLocaleString()} verified</span>}>
                 {membership.total === 0 ? (
                   <EmptyPanel message="No verified attendees yet. The Members vs Non-Members split will appear once verifications are recorded." />
                 ) : (
@@ -604,22 +754,15 @@ export function ReportClient() {
                     <p className="mt-3 text-[10px] leading-relaxed text-slate-400">Members include every department/role (Member, Choristor, Usher, Pastor, etc.); only explicit Non-Member entries are shown separately.</p>
                   </>
                 )}
-              </section>
+              </ReportCard>
 
-              <section className="report-avoid-break premium-card p-5 sm:p-6" aria-labelledby="report-age-heading">
-                <div className="mb-4 flex items-start justify-between gap-3">
-                  <div>
-                    <h3 id="report-age-heading" className="flex items-center gap-2 text-[12px] font-semibold tracking-[-0.01em] text-slate-900"><span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-blue-600" aria-hidden="true" />Verification by age group</h3>
-                    <p className="mt-1 text-[11px] text-slate-500">Share of verified attendees in each age bracket.</p>
-                  </div>
-                  <span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">{verified.total.toLocaleString()} verified</span>
-                </div>
+              <ReportCard id="report-age-heading" icon={UserCheck} title="Verification by age group" subtitle="Share of verified attendees in each age bracket." badge={<span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">{verified.total.toLocaleString()} verified</span>}>
                 {ageGroups.length === 0 ? (
                   <EmptyPanel message="No verified attendees yet. Age-group distribution will appear once verifications are recorded." />
                 ) : (
                   <div className="space-y-4">
                     {ageGroups.map((group) => (
-                      <div key={group.name} className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_auto] items-center gap-3 sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto]">
+                      <div key={group.name} className="grid grid-cols-[minmax(0,6.25rem)_minmax(0,1fr)_auto] items-center gap-2.5 sm:grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto]">
                         <span className="truncate text-[11px] font-semibold text-slate-600" title={group.name}>{group.name}</span>
                         <div className="h-3 overflow-hidden rounded-full bg-slate-100 shadow-inner" aria-hidden="true">
                           <div className="h-full rounded-full bg-gradient-to-r from-sky-400 via-blue-500 to-blue-600" style={{ width: `${Math.max(2, (group.count / maxAgeCount) * 100)}%` }} />
@@ -636,11 +779,11 @@ export function ReportClient() {
                   <span className="inline-flex items-center gap-1.5 font-bold text-slate-700"><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />Data note</span>{" "}
                   Counts reflect current verified records only; reversals are removed immediately from every figure on this report.
                 </div>
-              </section>
+              </ReportCard>
             </div>
           </section>
 
-          <footer className="flex flex-col gap-1 px-1 pb-2 text-[10px] leading-relaxed text-slate-400 print:pb-0">
+          <footer className="flex flex-col gap-1 border-t border-[var(--border)] px-1 pb-2 pt-4 text-[10px] leading-relaxed text-slate-400 print:pb-0">
             <p>Generated from live registration, verification and headcount records · December 2026 Retreat · {formatGenerated(report?.generatedAt)}</p>
             <p>Confidential — for internal leadership review.</p>
           </footer>

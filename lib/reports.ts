@@ -198,6 +198,45 @@ export function computeDayHeadcount(entries: HeadcountEntryLike[], date: string)
   return result;
 }
 
+export type DailyCategoryPeak = { total: number; male: number; female: number; messageNumber: string; session: string };
+export type DailyHighestHeadcount = { date: string; dayLabel: string; total: number; byCategory: Record<HeadcountCategory, DailyCategoryPeak> };
+
+function emptyCategoryPeak(): DailyCategoryPeak {
+  return { total: 0, male: 0, female: 0, messageNumber: "", session: "" };
+}
+
+/**
+ * For each day and category, select the single message with the highest
+ * headcount, then sum those per-category highs into one daily total.
+ */
+export function computeDailyHighestHeadcount(entries: HeadcountEntryLike[]): DailyHighestHeadcount[] {
+  const byDate = new Map<string, { dayLabel: string; byCategory: Record<HeadcountCategory, DailyCategoryPeak> }>();
+  for (const entry of selectDailyHeadcountEntries(entries)) {
+    const category = normalizeReportCategory(String(entry.category));
+    if (!category) continue;
+    let bucket = byDate.get(entry.date);
+    if (!bucket) {
+      bucket = { dayLabel: entry.dayLabel, byCategory: { ADULT: emptyCategoryPeak(), YOUTH: emptyCategoryPeak(), CHILDREN: emptyCategoryPeak(), CAMPUS: emptyCategoryPeak() } };
+      byDate.set(entry.date, bucket);
+    }
+    const male = entry.maleCount ?? 0;
+    const female = entry.femaleCount ?? 0;
+    const total = male + female;
+    const current = bucket.byCategory[category];
+    if (total > current.total) {
+      bucket.byCategory[category] = { total, male, female, messageNumber: String(entry.messageNumber ?? ""), session: String(entry.session ?? "") };
+    }
+  }
+  return [...byDate.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, bucket]) => ({
+      date,
+      dayLabel: bucket.dayLabel,
+      total: REPORT_CATEGORIES.reduce((sum, key) => sum + bucket.byCategory[key].total, 0),
+      byCategory: bucket.byCategory,
+    }));
+}
+
 export type HeadcountRange = { min: number; max: number; days: number; minDate: string; maxDate: string } | null;
 export type HeadcountRanges = Record<HeadcountCategory, HeadcountRange>;
 
