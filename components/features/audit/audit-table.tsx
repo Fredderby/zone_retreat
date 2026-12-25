@@ -24,6 +24,8 @@ const ACTION_LABELS: Record<string, string> = {
   VERIFICATION: "Verification recorded",
   VERIFICATION_LOCKED: "Verification locked",
   VERIFICATION_UNLOCKED: "Verification unlocked",
+  ONSITE_REGISTRATION_ENABLED: "On-site registration enabled",
+  ONSITE_REGISTRATION_DISABLED: "On-site registration disabled",
   HEADCOUNT_CREATED: "Headcount recorded",
   HEADCOUNT_UPDATED: "Headcount updated",
   HEADCOUNT_DELETED: "Headcount deleted",
@@ -170,6 +172,8 @@ function summaryFor(row: AuditRow): string {
   }
   if (action === "DUPLICATE_REVIEW_KEPT") return "Duplicate kept as a separate registration";
   if (action === "DUPLICATE_REVIEW_CORRECTED") return "Duplicate corrected and added as a registration";
+  if (action === "ONSITE_REGISTRATION_ENABLED") return "On-site registration turned on for all accounts";
+  if (action === "ONSITE_REGISTRATION_DISABLED") return "On-site registration turned off for all accounts";
   if (action === "VERIFICATION") return "Attendance verified";
   if (action === "VERIFICATION_REVERSAL" || action === "VERIFICATION_REVERSED") return details.reason ? `Verification reversed: ${readableValue(details.reason)}` : "Verification reversed";
   if (action.includes("BACKUP") && action.includes("RESTORE")) return "Backup restored";

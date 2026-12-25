@@ -7,6 +7,7 @@ import { ForbiddenError, requirePermission } from "@/lib/rbac";
 import { safeLogError } from "@/lib/safe-error";
 import { markVerified } from "@/lib/verification";
 import { isVerificationLocked } from "@/lib/verification-lock";
+import { isOnsiteRegistrationEnabled } from "@/lib/onsite-registration";
 
 export async function POST(request: Request) {
   try {
@@ -22,8 +23,9 @@ export async function POST(request: Request) {
     registration.submittedAt = now;
     registration.submittedAtRaw = null;
 
-    const verificationLocked = await isVerificationLocked();
-    const attendeeOnSite = Boolean(parsed.data.attendeeOnSite) && !verificationLocked;
+    const [verificationLocked, onsiteEnabled] = await Promise.all([isVerificationLocked(), isOnsiteRegistrationEnabled()]);
+    // Global Super Admin setting is authoritative for every account; the client flag is ignored.
+    const attendeeOnSite = onsiteEnabled && !verificationLocked;
 
     const created = await prisma.registration.create({ data: registration });
     await logAudit({

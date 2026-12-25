@@ -27,6 +27,26 @@ describe("AttendeeOnSiteToggle", () => {
     expect(onChange).toHaveBeenCalledWith(true);
   });
 
+  it("reflects the global status read-only for non-Super-Admin accounts", () => {
+    const onChange = vi.fn();
+    render(<AttendeeOnSiteToggle checked onChange={onChange} canToggle={false} />);
+    const toggle = screen.getByRole("switch", { name: "Attendee on-site" }) as HTMLButtonElement;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("On")).toBeTruthy();
+    expect(screen.getByText("On-site registration is enabled by the Super Admin — in-person attendance is verified immediately")).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("shows off read-only for non-Super-Admin accounts when globally disabled", () => {
+    render(<AttendeeOnSiteToggle checked={false} onChange={vi.fn()} canToggle={false} />);
+    const toggle = screen.getByRole("switch", { name: "Attendee on-site" }) as HTMLButtonElement;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText("On-site registration is off — controlled by the Super Admin")).toBeTruthy();
+  });
+
   it("is disabled and locked by the Super Admin when verification is locked", () => {
     const onChange = vi.fn();
     render(<AttendeeOnSiteToggle checked onChange={onChange} locked />);
