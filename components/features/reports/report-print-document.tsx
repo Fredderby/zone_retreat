@@ -1,0 +1,553 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { Bar, BarChart, CartesianGrid, Cell, Label, LabelList, Pie, PieChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { BadgeCheck, BarChart3, CalendarCheck, Flame, ShieldCheck, TrendingDown, TrendingUp, UserCheck, Users } from "lucide-react";
+import type {
+  AgeGroupStat,
+  AltarCallBreakdown,
+  DailyHighestHeadcount,
+  DayVerification,
+  HeadcountDay,
+  HeadcountRange,
+  HeadcountRanges,
+  HeatmapCell,
+  MembershipBreakdown,
+  VerifiedSummary,
+  VerificationHeatmap,
+} from "@/lib/reports";
+
+export type ReportPrintData = {
+  generatedAt: string;
+  date: string;
+  registeredTotal: number;
+  verified: VerifiedSummary;
+  dayVerified: DayVerification;
+  heatmap: VerificationHeatmap;
+  headcountDay: HeadcountDay;
+  headcountRanges: HeadcountRanges;
+  dailyHighestHeadcount: DailyHighestHeadcount[];
+  altarCall: AltarCallBreakdown;
+  membership: MembershipBreakdown;
+  ageGroups: AgeGroupStat[];
+};
+
+const EMPTY_CELL: HeatmapCell = { total: 0, male: 0, female: 0, other: 0 };
+const CATEGORY_ORDER = ["ADULT", "YOUTH", "CHILDREN", "CAMPUS"] as const;
+const CATEGORY_LABEL: Record<(typeof CATEGORY_ORDER)[number], string> = { ADULT: "Adult", YOUTH: "Youth", CHILDREN: "Children", CAMPUS: "Campus" };
+
+function formatLongDate(key: string): string {
+  const date = new Date(`${key}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? key : new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "long", year: "numeric" }).format(date);
+}
+function formatShortDate(key: string): string {
+  const date = new Date(`${key}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? key : new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(date);
+}
+function formatGenerated(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
+}
+function share(part: number, total: number): number {
+  return total ? Math.round((part / total) * 1000) / 10 : 0;
+}
+function heatCellStyle(count: number, max: number): React.CSSProperties {
+  if (!count) return { backgroundColor: "#f1f5f9", color: "#94a3b8" };
+  const ratio = max ? count / max : 0;
+  const strength = Math.round(16 + ratio * 76);
+  return { backgroundColor: `color-mix(in srgb, var(--secondary) ${strength}%, white)`, color: ratio > 0.5 ? "#ffffff" : "#0b1f3a" };
+}
+
+function PrintCard({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`relative overflow-hidden rounded-[14px] border border-[#dbe7f4] bg-white shadow-[0_12px_30px_-24px_rgba(15,31,51,.4)] ${className}`}>
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-sky-400 via-blue-600 to-cyan-400" />
+      {children}
+    </div>
+  );
+}
+
+function PrintSectionTitle({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <div className="mb-2 flex items-center gap-2.5">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-[#0b1f3a] to-[#1d4ed8] text-white" aria-hidden="true"><BarChart3 className="h-3.5 w-3.5" /></span>
+      <div className="min-w-0">
+        <h2 className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-900">{title}</h2>
+        <p className="text-[9px] leading-tight text-slate-500">{subtitle}</p>
+      </div>
+      <span aria-hidden="true" className="ml-1 h-px flex-1 bg-gradient-to-r from-slate-200 to-transparent" />
+    </div>
+  );
+}
+
+function GenderTiles({ male, female, total }: { male: number; female: number; total: number }) {
+  const malePct = share(male, total);
+  const femalePct = share(female, total);
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <div className="rounded-lg border border-blue-100 bg-blue-50/60 px-2.5 py-2">
+        <p className="text-[7.5px] font-bold uppercase tracking-[0.12em] text-blue-600">Male</p>
+        <p className="mt-0.5 flex items-baseline gap-1.5"><span className="text-[17px] font-black leading-none tabular-nums text-slate-950">{male.toLocaleString()}</span><span className="text-[8px] font-bold text-blue-500">{malePct}%</span></p>
+        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-blue-100"><div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-blue-600" style={{ width: `${malePct}%` }} /></div>
+      </div>
+      <div className="rounded-lg border border-rose-100 bg-rose-50/60 px-2.5 py-2">
+        <p className="text-[7.5px] font-bold uppercase tracking-[0.12em] text-rose-600">Female</p>
+        <p className="mt-0.5 flex items-baseline gap-1.5"><span className="text-[17px] font-black leading-none tabular-nums text-slate-950">{female.toLocaleString()}</span><span className="text-[8px] font-bold text-rose-500">{femalePct}%</span></p>
+        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-rose-100"><div className="h-full rounded-full bg-gradient-to-r from-rose-400 to-rose-500" style={{ width: `${femalePct}%` }} /></div>
+      </div>
+    </div>
+  );
+}
+
+function EmptyBlock({ message }: { message: string }) {
+  return (
+    <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center text-[10px] leading-relaxed text-slate-500">{message}</div>
+  );
+}
+
+function RunningHeader({ date, generatedAt, page }: { date: string; generatedAt: string; page: number }) {
+  return (
+    <div className="mb-3 flex items-center justify-between border-b border-slate-200 pb-2">
+      <div className="flex items-center gap-2">
+        <span className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white p-0.5"><img src="/deeper-life-bible-church-logo.jpg" alt="Deeper Life Bible Church logo" width={28} height={28} className="h-full w-full object-contain" /></span>
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-900">December 2026 Retreat · Executive Report</p>
+          <p className="text-[8px] font-medium text-slate-400">Report day: {formatLongDate(date)} · Generated {formatGenerated(generatedAt)}</p>
+        </div>
+      </div>
+      <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[8.5px] font-bold uppercase tracking-[0.1em] text-sky-700">Page {page} of 3</span>
+    </div>
+  );
+}
+
+function SheetFooter({ page }: { page: number }) {
+  return (
+    <div className="mt-auto flex items-center justify-between border-t border-slate-200 pt-2 text-[8px] font-medium text-slate-400">
+      <span>Deeper Life Bible Church · December 2026 Retreat · Confidential — for internal leadership review</span>
+      <span>Page {page} of 3</span>
+    </div>
+  );
+}
+
+function HeatTile({ cell, max }: { cell: HeatmapCell; max: number }) {
+  const count = cell.total;
+  const dark = count > 0 && max > 0 && count / max > 0.5;
+  const genderTotal = Math.max(1, cell.male + cell.female + cell.other);
+  return (
+    <div className="flex h-full min-h-[34px] w-full flex-col items-center justify-center rounded-[9px] px-1 py-1 text-center" style={heatCellStyle(count, max)}>
+      {count ? (
+        <>
+          <span className={`text-[13px] font-black leading-none tabular-nums ${dark ? "text-white" : "text-[#0b1f3a]"}`}>{count}</span>
+          <span className={`mt-0.5 flex items-center gap-1 text-[8px] font-bold tabular-nums ${dark ? "text-white/90" : "text-slate-600"}`}>M{cell.male} / F{cell.female}</span>
+          <span className={`mt-1 flex h-[3px] w-full max-w-[34px] overflow-hidden rounded-full ${dark ? "bg-white/25" : "bg-slate-200"}`} aria-hidden="true">
+            {cell.male > 0 && <span className={`h-full ${dark ? "bg-sky-200" : "bg-sky-500"}`} style={{ width: `${(cell.male / genderTotal) * 100}%` }} />}
+            {cell.female > 0 && <span className={`h-full ${dark ? "bg-rose-200" : "bg-rose-500"}`} style={{ width: `${(cell.female / genderTotal) * 100}%` }} />}
+          </span>
+        </>
+      ) : <span className="text-[11px] font-medium text-slate-300">·</span>}
+    </div>
+  );
+}
+
+export function ReportPrintDocument({ report, date }: { report: ReportPrintData; date: string }) {
+  const { verified, dayVerified, heatmap, headcountDay, headcountRanges, altarCall, membership, ageGroups, registeredTotal, dailyHighestHeadcount } = report;
+  const verifiedPct = share(verified.total, registeredTotal);
+  const dailyVerified = heatmap.days.map((day) => {
+    const cell = heatmap.dayTotals[day] ?? EMPTY_CELL;
+    return { date: day, name: formatShortDate(day), total: cell.total, male: cell.male, female: cell.female };
+  });
+  const dailyVerifiedTotal = dailyVerified.reduce((sum, row) => sum + row.total, 0);
+  const dailyVerifiedPeak = dailyVerified.reduce<typeof dailyVerified[number] | null>((best, row) => (!best || row.total > best.total ? row : best), null);
+  const dailyHeadcount = dailyHighestHeadcount.map((day) => ({
+    date: day.date, name: day.dayLabel, total: day.total,
+    adult: day.byCategory.ADULT.total, youth: day.byCategory.YOUTH.total, children: day.byCategory.CHILDREN.total, campus: day.byCategory.CAMPUS.total,
+  }));
+  const hasDailyHeadcount = dailyHeadcount.some((day) => day.total > 0);
+  const peakHeadcount = dailyHeadcount.reduce<typeof dailyHeadcount[number] | null>((best, day) => (!best || day.total > best.total ? day : best), null);
+  const headcountData = CATEGORY_ORDER.map((key) => {
+    const range: HeadcountRange = headcountRanges[key];
+    return { name: CATEGORY_LABEL[key], min: range?.min ?? 0, max: range?.max ?? 0, minDate: range?.minDate ?? "", maxDate: range?.maxDate ?? "", hasData: Boolean(range) };
+  });
+  const hasHeadcount = headcountData.some((row) => row.hasData);
+  const membershipData = [
+    { name: "Members", value: membership.members, fill: "var(--secondary)" },
+    { name: "Non-Members", value: membership.nonMembers, fill: "var(--color-amber-500)" },
+  ].filter((entry) => entry.value > 0);
+  const maxAgeCount = Math.max(1, ...ageGroups.map((group) => group.count));
+
+  const peakVerifiedDay = heatmap.days.reduce<{ day: string; total: number; male: number; female: number } | null>((best, day) => {
+    const cell = heatmap.dayTotals[day] ?? EMPTY_CELL;
+    return !best || cell.total > best.total ? { day, total: cell.total, male: cell.male, female: cell.female } : best;
+  }, null);
+  const topGroup = heatmap.groups[0] ?? null;
+  const topGroupDays = topGroup ? heatmap.days.filter((day) => (topGroup.cells[day]?.total ?? 0) > 0).length : 0;
+  const topAgeGroup = ageGroups[0] ?? null;
+  const insights: { label: string; headline: string; detail: string }[] = [
+    {
+      label: "Verification",
+      headline: `${verified.total.toLocaleString()} verified`,
+      detail: `${verifiedPct}% of ${registeredTotal.toLocaleString()} registered · ${verified.male.toLocaleString()} male / ${verified.female.toLocaleString()} female`,
+    },
+    {
+      label: "Peak verification day",
+      headline: peakVerifiedDay && peakVerifiedDay.total > 0 ? `${peakVerifiedDay.total.toLocaleString()} on ${formatShortDate(peakVerifiedDay.day)}` : "Not yet recorded",
+      detail: peakVerifiedDay && peakVerifiedDay.total > 0 ? `${formatLongDate(peakVerifiedDay.day)} · ${peakVerifiedDay.male} male / ${peakVerifiedDay.female} female` : "No verification activity recorded yet.",
+    },
+    {
+      label: "Leading group",
+      headline: topGroup ? topGroup.name : "Not yet recorded",
+      detail: topGroup ? `${topGroup.total.toLocaleString()} verified across ${topGroupDays} active day${topGroupDays === 1 ? "" : "s"} · ${topGroup.male} male / ${topGroup.female} female` : "No group activity recorded yet.",
+    },
+    {
+      label: "Highest headcount",
+      headline: peakHeadcount && hasDailyHeadcount ? `${peakHeadcount.total.toLocaleString()} on ${peakHeadcount.name}` : "Not yet recorded",
+      detail: peakHeadcount && hasDailyHeadcount ? `${formatShortDate(peakHeadcount.date)} · Adult ${peakHeadcount.adult}, Youth ${peakHeadcount.youth}, Children ${peakHeadcount.children}, Campus ${peakHeadcount.campus}` : "No headcount entries recorded yet.",
+    },
+    {
+      label: "Membership split",
+      headline: membership.total ? `${share(membership.members, membership.total)}% Members` : "Not yet recorded",
+      detail: membership.total ? `${membership.members.toLocaleString()} Members · ${membership.nonMembers.toLocaleString()} Non-Members of ${membership.total.toLocaleString()} verified` : "No verified attendees yet.",
+    },
+    {
+      label: "Age & altar call",
+      headline: topAgeGroup ? `${topAgeGroup.name} leads` : "Not yet recorded",
+      detail: `${topAgeGroup ? `${topAgeGroup.count.toLocaleString()} verified (${topAgeGroup.percent}%) · ` : ""}${altarCall.total > 0 ? `${altarCall.total.toLocaleString()} altar call responses (${altarCall.male} male / ${altarCall.female} female)` : "Altar call responses not yet recorded"}`,
+    },
+  ];
+
+  return (
+    <div className="report-print-doc" aria-label="Printable report document">
+      {/* PAGE 1 */}
+      <section className="report-sheet">
+        <div className="relative overflow-hidden rounded-[16px] bg-gradient-to-br from-[#0b1f3a] via-[#123a70] to-[#1d4ed8] px-6 py-5 text-white">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.12] [background-image:linear-gradient(rgba(255,255,255,.45)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.45)_1px,transparent_1px)] [background-size:34px_34px] [mask-image:linear-gradient(to_bottom_right,black,transparent_75%)]" />
+          <div className="relative flex items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1.5 shadow-[0_12px_24px_-14px_rgba(0,0,0,.6)]"><img src="/deeper-life-bible-church-logo.jpg" alt="Deeper Life Bible Church logo" width={48} height={48} className="h-full w-full object-contain" /></span>
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 text-[8px] font-bold uppercase tracking-[0.2em] text-sky-200"><span className="h-1 w-1 rounded-full bg-sky-300" aria-hidden="true" />Executive report</p>
+                <h1 className="mt-1 text-[27px] font-semibold leading-none tracking-[-0.035em]">December 2026 Retreat</h1>
+              </div>
+            </div>
+            <div className="shrink-0 text-right text-[9px] font-medium leading-relaxed text-sky-100/80">
+              <p>Report day: <strong className="font-semibold text-white">{formatLongDate(date)}</strong></p>
+              <p>Generated {formatGenerated(report.generatedAt)}</p>
+            </div>
+          </div>
+          <p className="relative mt-2.5 text-[10px] leading-relaxed text-sky-100/80">Executive overview of verification performance, daily attendance and peak headcount across every category.</p>
+        </div>
+
+        <div className="mt-3">
+          <PrintSectionTitle title="Verification performance" subtitle="Confirmed attendees overall, by category and for the selected day" />
+        </div>
+        <div className="grid grid-cols-4 gap-3">
+          <PrintCard className="col-span-2 p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[8px] font-bold uppercase tracking-[0.16em] text-slate-500">Total verified</p>
+                <p className="mt-1 flex items-baseline gap-2"><span className="text-[34px] font-black leading-none tracking-[-0.04em] tabular-nums text-slate-950">{verified.total.toLocaleString()}</span><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[8px] font-bold text-emerald-700">{verifiedPct}% of registered</span></p>
+                <p className="mt-1 text-[9px] text-slate-500">{registeredTotal.toLocaleString()} total registrations on record</p>
+              </div>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-blue-600 text-white" aria-hidden="true"><BadgeCheck className="h-4 w-4" /></span>
+            </div>
+            <div className="mt-3"><GenderTiles male={verified.male} female={verified.female} total={verified.total} /></div>
+          </PrintCard>
+
+          <PrintCard className="p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-slate-500">Verified on selected day</p>
+                <p className="mt-1.5 text-[28px] font-black leading-none tracking-[-0.04em] tabular-nums text-slate-950">{dayVerified.total.toLocaleString()}</p>
+                <p className="mt-1 text-[8.5px] font-semibold text-slate-500">{formatLongDate(date)}</p>
+              </div>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white" aria-hidden="true"><CalendarCheck className="h-4 w-4" /></span>
+            </div>
+            <div className="mt-3"><GenderTiles male={dayVerified.male} female={dayVerified.female} total={dayVerified.total} /></div>
+          </PrintCard>
+
+          <PrintCard className="p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-slate-500">Total headcount</p>
+                <p className="mt-1.5 text-[28px] font-black leading-none tracking-[-0.04em] tabular-nums text-slate-950">{headcountDay.total.toLocaleString()}</p>
+                <p className="mt-1 text-[8.5px] font-semibold text-slate-500">{formatLongDate(date)}</p>
+              </div>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 to-sky-600 text-white" aria-hidden="true"><Users className="h-4 w-4" /></span>
+            </div>
+            <div className="mt-3"><GenderTiles male={headcountDay.male} female={headcountDay.female} total={headcountDay.total} /></div>
+          </PrintCard>
+        </div>
+
+        <div className="mt-3 grid grid-cols-4 gap-3">
+          {CATEGORY_ORDER.map((key) => {
+            const totals = verified.byCategory[key];
+            return (
+              <PrintCard key={key} className="p-3">
+                <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-slate-500">{CATEGORY_LABEL[key]} verified</p>
+                <p className="mt-1 text-[23px] font-black leading-none tracking-[-0.03em] tabular-nums text-slate-950">{totals.total.toLocaleString()}</p>
+                <div className="mt-2 grid grid-cols-2 gap-1.5 text-[8px] font-bold">
+                  <span className="rounded-md border border-blue-100 bg-blue-50/70 px-2 py-1 text-blue-700">Male <strong className="float-right tabular-nums">{totals.male}</strong></span>
+                  <span className="rounded-md border border-rose-100 bg-rose-50/70 px-2 py-1 text-rose-700">Female <strong className="float-right tabular-nums">{totals.female}</strong></span>
+                </div>
+              </PrintCard>
+            );
+          })}
+        </div>
+
+        <div className="mt-4">
+          <PrintSectionTitle title="Daily performance" subtitle="Total verified attendees and highest daily headcount" />
+        </div>
+        <div className="grid flex-1 grid-cols-2 gap-3">
+          <PrintCard className="flex flex-col p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div><h3 className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-800">Verified attendees by day</h3><p className="mt-0.5 text-[8.5px] text-slate-500">Total verified attendance recorded each day.</p></div>
+              {dailyVerifiedTotal > 0 && <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[8px] font-bold text-emerald-700">Peak {dailyVerifiedPeak?.total.toLocaleString()} · {dailyVerifiedPeak ? formatShortDate(dailyVerifiedPeak.date) : "—"}</span>}
+            </div>
+            {dailyVerifiedTotal === 0 ? <div className="mt-2 flex flex-1"><EmptyBlock message="No verifications recorded yet." /></div> : (
+              <>
+                <div className="mt-1 min-h-0 flex-1">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={dailyVerified} margin={{ top: 20, right: 8, left: -8, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="pdfVerifiedBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--ring)" stopOpacity={0.95} /><stop offset="100%" stopColor="var(--secondary)" stopOpacity={0.5} /></linearGradient>
+                        <linearGradient id="pdfVerifiedPeak" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--primary)" /><stop offset="100%" stopColor="var(--secondary)" /></linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <XAxis dataKey="name" tick={{ fontSize: 10, fill: "#64748b", fontWeight: 600 }} tickLine={false} axisLine={false} tickMargin={6} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 9, fill: "#64748b" }} tickLine={false} axisLine={false} width={34} />
+                      <Bar dataKey="total" radius={[7, 7, 2, 2]} maxBarSize={54} isAnimationActive={false}>
+                        {dailyVerified.map((entry) => <Cell key={entry.date} fill={dailyVerifiedPeak && entry.date === dailyVerifiedPeak.date ? "url(#pdfVerifiedPeak)" : "url(#pdfVerifiedBar)"} />)}
+                        <LabelList dataKey="total" position="top" offset={6} fill="#0b1f3a" fontSize={10} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="mt-1.5 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-[8px] font-semibold text-slate-500">
+                  <span>Daily average <strong className="text-slate-900">{Math.round(dailyVerifiedTotal / Math.max(1, dailyVerified.length)).toLocaleString()}</strong></span>
+                  <span>Male <strong className="text-sky-700">{heatmap.totals.male}</strong> · Female <strong className="text-rose-600">{heatmap.totals.female}</strong></span>
+                </div>
+              </>
+            )}
+          </PrintCard>
+
+          <PrintCard className="flex flex-col p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div><h3 className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-800">Highest daily headcount</h3><p className="mt-0.5 text-[8.5px] text-slate-500">Highest message per category, summed for each day.</p></div>
+              {peakHeadcount && hasDailyHeadcount && <span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[8px] font-bold text-sky-700">Peak {peakHeadcount.total.toLocaleString()} · {peakHeadcount.name}</span>}
+            </div>
+            {!hasDailyHeadcount ? <div className="mt-2 flex flex-1"><EmptyBlock message="No headcount entries recorded yet." /></div> : (
+              <>
+                <div className="mt-1 min-h-0 flex-1">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={dailyHeadcount} margin={{ top: 20, right: 8, left: -8, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="pdfHeadcountBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-3)" stopOpacity={0.95} /><stop offset="100%" stopColor="var(--secondary)" stopOpacity={0.5} /></linearGradient>
+                        <linearGradient id="pdfHeadcountPeak" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--primary)" /><stop offset="100%" stopColor="var(--secondary)" /></linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <XAxis dataKey="name" tick={{ fontSize: 10, fill: "#64748b", fontWeight: 600 }} tickLine={false} axisLine={false} tickMargin={6} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 9, fill: "#64748b" }} tickLine={false} axisLine={false} width={34} />
+                      <Bar dataKey="total" radius={[7, 7, 2, 2]} maxBarSize={54} isAnimationActive={false}>
+                        {dailyHeadcount.map((entry) => <Cell key={entry.date} fill={peakHeadcount && entry.date === peakHeadcount.date ? "url(#pdfHeadcountPeak)" : "url(#pdfHeadcountBar)"} />)}
+                        <LabelList dataKey="total" position="top" offset={6} fill="#0b1f3a" fontSize={10} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="mt-1.5 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-[8px] font-semibold text-slate-500">
+                  <span>Peak day <strong className="text-slate-900">{peakHeadcount?.name ?? "—"}</strong></span>
+                  <span>Recorded days <strong className="text-slate-900">{dailyHeadcount.length}</strong></span>
+                </div>
+              </>
+            )}
+          </PrintCard>
+        </div>
+        <SheetFooter page={1} />
+      </section>
+
+      {/* PAGE 2 */}
+      <section className="report-sheet">
+        <RunningHeader date={date} generatedAt={report.generatedAt} page={2} />
+        <PrintSectionTitle title="Attendance depth" subtitle="Category min/max headcount ranges and daily group verification matrix" />
+        <PrintCard className="flex flex-col p-3.5">
+          <div className="flex items-start justify-between gap-2">
+            <div><h3 className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-800">Min &amp; max daily headcount by category</h3><p className="mt-0.5 text-[8.5px] text-slate-500">Minimum and maximum daily attendance totals recorded for each category.</p></div>
+            <div className="flex items-center gap-1.5 text-[8px] font-bold"><span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-700"><TrendingDown className="h-2.5 w-2.5" aria-hidden="true" />Min</span><span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-blue-700"><TrendingUp className="h-2.5 w-2.5" aria-hidden="true" />Max</span></div>
+          </div>
+          {!hasHeadcount ? <div className="mt-2"><EmptyBlock message="No headcount entries recorded yet." /></div> : (
+            <div className="mt-2 h-[200px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={headcountData} margin={{ top: 20, right: 8, left: -8, bottom: 0 }} barGap={5}>
+                  <defs>
+                    <linearGradient id="pdfMinBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-3)" stopOpacity={0.85} /><stop offset="100%" stopColor="var(--secondary)" stopOpacity={0.35} /></linearGradient>
+                    <linearGradient id="pdfMaxBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--primary)" /><stop offset="100%" stopColor="var(--secondary)" /></linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 10, fill: "#64748b", fontWeight: 600 }} tickLine={false} axisLine={false} tickMargin={6} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 9, fill: "#64748b" }} tickLine={false} axisLine={false} width={34} />
+                  <Bar dataKey="min" fill="url(#pdfMinBar)" radius={[7, 7, 2, 2]} maxBarSize={40} isAnimationActive={false}>
+                    <LabelList dataKey="min" position="top" offset={5} fill="#64748b" fontSize={9} fontWeight={700} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
+                  </Bar>
+                  <Bar dataKey="max" fill="url(#pdfMaxBar)" radius={[7, 7, 2, 2]} maxBarSize={40} isAnimationActive={false}>
+                    <LabelList dataKey="max" position="top" offset={5} fill="#0b1f3a" fontSize={9} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </PrintCard>
+
+        <PrintCard className="mt-3 flex min-h-0 flex-1 flex-col p-3.5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-800">Group breakdown vs daily verification</h3>
+              <p className="mt-0.5 text-[8.5px] text-slate-500">Verified attendees by group and day, with male and female split in every cell.</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 text-[8px] font-bold">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/70 px-2 py-0.5 text-blue-700"><span className="h-1.5 w-1.5 rounded-full bg-sky-500" aria-hidden="true" />Male {heatmap.totals.male}<span className="text-blue-200">·</span><span className="h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" /><span className="text-rose-600">Female {heatmap.totals.female}</span></span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">peak {heatmap.maxCell}</span>
+            </div>
+          </div>
+          {heatmap.days.length === 0 ? <div className="mt-2 flex flex-1"><EmptyBlock message="No verifications recorded yet." /></div> : (
+            <div className="mt-2 min-h-0 flex-1">
+              <table className="h-full w-full border-separate border-spacing-1" aria-label="Group by daily verification heatmap">
+                <thead>
+                  <tr>
+                    <th scope="col" className="w-[21%] rounded-lg bg-slate-50 px-2.5 py-1.5 text-left text-[7.5px] font-bold uppercase tracking-[0.12em] text-slate-500">Group</th>
+                    {heatmap.days.map((day) => {
+                      const cell = heatmap.dayTotals[day] ?? EMPTY_CELL;
+                      return <th key={day} scope="col" className="rounded-lg bg-slate-50 px-1.5 py-1.5 text-center"><span className="block text-[9px] font-bold uppercase tracking-[0.06em] text-slate-600">{formatShortDate(day)}</span><span className="mt-0.5 block text-[7.5px] font-semibold tabular-nums text-slate-400"><span className="text-sky-600">M{cell.male}</span> · <span className="text-rose-500">F{cell.female}</span></span></th>;
+                    })}
+                    <th scope="col" className="w-[9%] rounded-lg bg-slate-50 px-2 py-1.5 text-right text-[7.5px] font-bold uppercase tracking-[0.12em] text-slate-500">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {heatmap.groups.map((group) => (
+                    <tr key={group.name}>
+                      <th scope="row" className="rounded-lg border border-slate-200 bg-gradient-to-r from-white to-slate-50 px-2.5 py-1.5 text-left align-middle">
+                        <span className="block truncate text-[10px] font-bold leading-tight text-slate-900">{group.name}</span>
+                        <span className="mt-0.5 flex items-center gap-2 text-[7.5px] font-bold tabular-nums text-slate-500"><span className="text-sky-700">M {group.male}</span><span className="text-rose-600">F {group.female}</span></span>
+                      </th>
+                      {heatmap.days.map((day) => <td key={day} className="p-0 align-middle"><HeatTile cell={group.cells[day] ?? EMPTY_CELL} max={heatmap.maxCell} /></td>)}
+                      <td className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-right align-middle"><span className="block text-[13px] font-black leading-none tabular-nums text-slate-950">{group.total.toLocaleString()}</span><span className="mt-0.5 block text-[7px] font-semibold text-slate-400">verified</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td className="rounded-lg bg-gradient-to-r from-[#0b1f3a] to-[#143a67] px-2.5 py-1.5 text-left"><span className="block text-[7.5px] font-bold uppercase tracking-[0.12em] text-sky-200">All groups</span><span className="mt-0.5 flex gap-2 text-[7.5px] font-bold tabular-nums text-white/85"><span className="text-sky-200">M {heatmap.totals.male}</span><span className="text-rose-200">F {heatmap.totals.female}</span></span></td>
+                    {heatmap.days.map((day) => {
+                      const cell = heatmap.dayTotals[day] ?? EMPTY_CELL;
+                      return <td key={day} className="p-0"><div className="flex h-full min-h-[34px] flex-col items-center justify-center rounded-[9px] bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-1 py-1 text-center text-white"><span className="text-[13px] font-black leading-none tabular-nums">{cell.total}</span><span className="mt-0.5 text-[7.5px] font-bold tabular-nums text-white/80">M{cell.male} / F{cell.female}</span></div></td>;
+                    })}
+                    <td className="rounded-lg bg-gradient-to-r from-[#0b1f3a] to-[#143a67] px-2 py-1.5 text-right text-white"><span className="block text-[13px] font-black tabular-nums">{heatmap.totals.total.toLocaleString()}</span><span className="mt-0.5 block text-[7px] font-semibold text-sky-200">total</span></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+        </PrintCard>
+        <SheetFooter page={2} />
+      </section>
+
+      {/* PAGE 3 */}
+      <section className="report-sheet">
+        <RunningHeader date={date} generatedAt={report.generatedAt} page={3} />
+        <PrintSectionTitle title="Attendance & community" subtitle="Altar call responses, membership split, age groups and executive insights" />
+        <div className="grid grid-cols-3 items-stretch gap-3">
+          <PrintCard className="flex flex-col p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div><h3 className="flex items-center gap-1.5 text-[9.5px] font-black uppercase tracking-[0.12em] text-slate-800"><Flame className="h-3 w-3 text-orange-500" aria-hidden="true" />Altar call breakdown</h3><p className="mt-0.5 text-[8px] leading-snug text-slate-500">Male and female responses recorded across headcount messages.</p></div>
+              <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[8px] font-bold text-emerald-700">{altarCall.total.toLocaleString()} total</span>
+            </div>
+            <div className="mt-2 flex flex-1 flex-col space-y-2">
+              <GenderTiles male={altarCall.male} female={altarCall.female} total={altarCall.total} />
+              <div className="grid grid-cols-2 gap-1.5">
+                {CATEGORY_ORDER.map((key) => {
+                  const totals = altarCall.byCategory[key];
+                  return <div key={key} className="rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1.5"><p className="flex items-center justify-between text-[7.5px] font-bold uppercase tracking-[0.08em] text-slate-500">{CATEGORY_LABEL[key]}<span className="text-[9px] text-slate-900">{totals.total}</span></p><p className="mt-0.5 text-[7.5px] font-medium text-slate-500">M <strong className="text-blue-700">{totals.male}</strong> · F <strong className="text-rose-600">{totals.female}</strong></p></div>;
+                })}
+              </div>
+              {altarCall.byDay.length > 0 && (
+                <div className="space-y-1">{altarCall.byDay.map((day) => <div key={day.date} className="flex items-center justify-between rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1 text-[8px] font-semibold tabular-nums text-slate-600"><span>{formatShortDate(day.date)}</span><span className="flex items-center gap-2"><span className="text-blue-700">M {day.male}</span><span className="text-rose-600">F {day.female}</span><strong className="text-slate-900">{day.total}</strong></span></div>)}</div>
+              )}
+              <div className="mt-auto flex items-start gap-1.5 rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-2 text-[7.5px] leading-relaxed text-slate-500"><ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" /><span>{altarCall.total > 0 ? "Altar call totals are summed from male and female responses recorded with each headcount entry." : "Altar call responses are captured with headcount entries and will appear here once recorded."}</span></div>
+            </div>
+          </PrintCard>
+
+          <PrintCard className="flex flex-col p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div><h3 className="flex items-center gap-1.5 text-[9.5px] font-black uppercase tracking-[0.12em] text-slate-800"><Users className="h-3 w-3 text-sky-600" aria-hidden="true" />Members vs Non-Members</h3><p className="mt-0.5 text-[8px] leading-snug text-slate-500">All roles except Non-Member grouped as Members.</p></div>
+              <span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[8px] font-bold text-sky-700">{membership.total.toLocaleString()} verified</span>
+            </div>
+            {membership.total === 0 ? <div className="mt-2 flex flex-1"><EmptyBlock message="No verified attendees yet." /></div> : (
+              <>
+                <div className="mt-1 h-[160px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={membershipData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={44} outerRadius={68} paddingAngle={3} isAnimationActive={false}>
+                        {membershipData.map((entry) => <Cell key={entry.name} fill={entry.fill} />)}
+                        <Label position="center" content={(props) => {
+                          const viewBox = (props as { viewBox?: { cx?: number; cy?: number } }).viewBox;
+                          const cx = viewBox?.cx ?? 0;
+                          const cy = viewBox?.cy ?? 0;
+                          return <g><text x={cx} y={cy - 5} textAnchor="middle" dominantBaseline="middle" fill="#64748b" fontSize={7} fontWeight={700} letterSpacing="0.12em">VERIFIED</text><text x={cx} y={cy + 8} textAnchor="middle" dominantBaseline="middle" fill="#0f172a" fontSize={17} fontWeight={800}>{membership.total.toLocaleString()}</text></g>;
+                        }} />
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="mt-2 space-y-1.5">
+                  <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-1.5"><span className="flex items-center gap-1.5 text-[9px] font-semibold text-slate-700"><span className="h-2 w-2 rounded-full bg-[var(--secondary)]" aria-hidden="true" />Members</span><span className="flex items-baseline gap-1.5 tabular-nums"><strong className="text-[12px] font-black text-slate-950">{membership.members.toLocaleString()}</strong><span className="text-[8px] font-semibold text-slate-400">{share(membership.members, membership.total)}%</span></span></div>
+                  <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-1.5"><span className="flex items-center gap-1.5 text-[9px] font-semibold text-slate-700"><span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />Non-Members</span><span className="flex items-baseline gap-1.5 tabular-nums"><strong className="text-[12px] font-black text-slate-950">{membership.nonMembers.toLocaleString()}</strong><span className="text-[8px] font-semibold text-slate-400">{share(membership.nonMembers, membership.total)}%</span></span></div>
+                </div>
+                <p className="mt-auto pt-2 text-[7.5px] leading-relaxed text-slate-400">Members include every department/role; only explicit Non-Member entries are shown separately.</p>
+              </>
+            )}
+          </PrintCard>
+
+          <PrintCard className="flex flex-col p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div><h3 className="flex items-center gap-1.5 text-[9.5px] font-black uppercase tracking-[0.12em] text-slate-800"><UserCheck className="h-3 w-3 text-emerald-600" aria-hidden="true" />Verification by age group</h3><p className="mt-0.5 text-[8px] leading-snug text-slate-500">Share of verified attendees in each age bracket.</p></div>
+              <span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[8px] font-bold text-sky-700">{verified.total.toLocaleString()} verified</span>
+            </div>
+            {ageGroups.length === 0 ? <div className="mt-2 flex flex-1"><EmptyBlock message="No verified attendees yet." /></div> : (
+              <>
+                <div className="mt-3 space-y-2.5">
+                  {ageGroups.map((group) => (
+                    <div key={group.name} className="grid grid-cols-[76px_minmax(0,1fr)_auto] items-center gap-2">
+                      <span className="truncate text-[8.5px] font-semibold text-slate-600">{group.name}</span>
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-r from-sky-400 via-blue-500 to-blue-600" style={{ width: `${Math.max(2, (group.count / maxAgeCount) * 100)}%` }} /></div>
+                      <span className="flex min-w-[48px] items-baseline justify-end gap-1 text-[8.5px] tabular-nums"><strong className="font-bold text-slate-900">{group.count}</strong><span className="w-8 text-right text-[7.5px] font-semibold text-slate-400">{group.percent}%</span></span>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-auto flex items-start gap-1.5 rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-2 text-[7.5px] leading-relaxed text-slate-500"><ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" aria-hidden="true" /><span>Counts reflect current verified records only; reversals are removed immediately.</span></div>
+              </>
+            )}
+          </PrintCard>
+        </div>
+
+        <PrintCard className="mt-3 flex min-h-0 flex-1 flex-col p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-[#0b1f3a] to-[#1d4ed8] text-white" aria-hidden="true"><BarChart3 className="h-3.5 w-3.5" /></span>
+              <div><h3 className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-900">Executive summary</h3><p className="text-[8px] text-slate-500">Key highlights derived directly from the current report data</p></div>
+            </div>
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[8px] font-bold text-slate-500">{formatLongDate(date)}</span>
+          </div>
+          <div className="mt-3 grid flex-1 grid-cols-2 gap-2.5">
+            {insights.map((insight) => (
+              <div key={insight.label} className="flex flex-col justify-center rounded-lg border border-slate-200 border-l-[3px] border-l-sky-500 bg-gradient-to-br from-slate-50/80 to-white px-3.5 py-3">
+                <p className="text-[7.5px] font-black uppercase tracking-[0.14em] text-sky-600">{insight.label}</p>
+                <p className="mt-1 text-[17px] font-black leading-tight tracking-[-0.02em] text-slate-950">{insight.headline}</p>
+                <p className="mt-1 text-[9px] font-medium leading-relaxed text-slate-500">{insight.detail}</p>
+              </div>
+            ))}
+          </div>
+        </PrintCard>
+        <SheetFooter page={3} />
+      </section>
+    </div>
+  );
+}

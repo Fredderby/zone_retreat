@@ -7,6 +7,7 @@ import { BadgeCheck, BarChart3, CalendarCheck, CalendarDays, Clock3, Download, F
 import { HEADCOUNT_CATEGORIES, type HeadcountCategory } from "@/lib/headcount-data";
 import type { AgeGroupStat, AltarCallBreakdown, DailyHighestHeadcount, DayVerification, HeadcountDay, HeadcountRange, HeadcountRanges, HeatmapCell, MembershipBreakdown, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
 import { REPORT_CATEGORIES } from "@/lib/reports";
+import { ReportPrintDocument } from "@/components/features/reports/report-print-document";
 
 /* Hallmark · genre: modern-minimal · macrostructure: Report · theme: project-blue · enrichment: none · contrast: pass (40–41) · responsive: pass (34, 49–53) */
 /* Hallmark · pre-emit critique: P5 H5 E5 S5 R4 V4 */
@@ -342,7 +343,8 @@ export function ReportClient() {
   const maxAgeCount = Math.max(1, ...ageGroups.map((group) => group.count));
 
   return (
-    <div className={`report-page mx-auto max-w-[1400px] space-y-5 px-1 py-2 print:max-w-none print:space-y-4 print:px-0 print:py-0 ${preparingPrint ? "report-print-prep" : ""}`}>
+    <div className={`report-page mx-auto max-w-[1400px] space-y-5 px-1 py-2 ${preparingPrint ? "report-print-prep" : ""}`}>
+      <div className="report-screen space-y-5">
       <section className="report-masthead report-avoid-break relative overflow-hidden rounded-[1.5rem] border border-[var(--border)] bg-gradient-to-br from-[#0b1f3a] via-[#123a70] to-[#1d4ed8] p-5 text-white shadow-[0_32px_80px_-42px_rgba(11,31,58,.85)] sm:p-7">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.14] [background-image:linear-gradient(rgba(255,255,255,.45)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.45)_1px,transparent_1px)] [background-size:40px_40px] [mask-image:linear-gradient(to_bottom_right,black,transparent_75%)]" />
         <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-sky-400/25 blur-3xl" />
@@ -808,6 +810,8 @@ export function ReportClient() {
           </footer>
         </>
       )}
+      </div>
+      {report && <ReportPrintDocument report={report} date={effectiveDate} />}
       {preparingPrint && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-white/70 backdrop-blur-sm print:hidden" role="status" aria-live="polite">
           <div className="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-xl"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />Preparing PDF…</div>
