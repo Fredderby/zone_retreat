@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Cell, Label, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BadgeCheck, BarChart3, CalendarCheck, CalendarDays, Clock3, Download, FileText, Flame, LayoutGrid, LoaderCircle, ShieldCheck, TrendingDown, TrendingUp, User, UserCheck, Users } from "lucide-react";
@@ -80,7 +80,7 @@ function HeatmapTile({ cell, max, name, day, compact = false }: { cell: HeatmapC
   const genderTotal = Math.max(1, cell.male + cell.female + cell.other);
   return (
     <div
-      className={`flex w-full flex-col items-center justify-center rounded-[1rem] text-center shadow-[inset_0_1px_0_rgba(255,255,255,.4)] ring-1 ring-inset ring-white/30 transition-transform duration-200 hover:-translate-y-0.5 ${compact ? "min-h-[54px] px-1 py-1.5" : "min-h-[68px] min-w-[86px] px-2 py-2.5"}`}
+      className={`report-heatmap-tile flex w-full flex-col items-center justify-center rounded-[1rem] text-center shadow-[inset_0_1px_0_rgba(255,255,255,.4)] ring-1 ring-inset ring-white/30 transition-transform duration-200 hover:-translate-y-0.5 ${compact ? "min-h-[54px] px-1 py-1.5" : "min-h-[68px] min-w-[86px] px-2 py-2.5"}`}
       style={heatCellStyle(count, max)}
       title={`${name} · ${formatShortDate(day)} · ${count} verified (${cell.male} male, ${cell.female} female)`}
     >
@@ -104,7 +104,7 @@ function HeatmapTile({ cell, max, name, day, compact = false }: { cell: HeatmapC
 
 function SectionHeading({ id, icon: Icon, title, hint }: { id: string; icon: typeof BadgeCheck; title: string; hint: string }) {
   return (
-    <div className="flex items-end gap-3 px-1">
+    <div className="report-section-heading flex items-end gap-3 px-1">
       <div className="flex min-w-0 items-start gap-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0b1f3a] via-[#143a67] to-[#1d4ed8] text-white shadow-[0_16px_32px_-16px_rgba(11,31,58,.8)]" aria-hidden="true"><Icon className="h-4 w-4" /></span>
         <div className="min-w-0">
@@ -119,7 +119,7 @@ function SectionHeading({ id, icon: Icon, title, hint }: { id: string; icon: typ
 
 function ReportCard({ id, icon: Icon, title, subtitle, badge, children, className = "" }: { id: string; icon: typeof BadgeCheck; title: string; subtitle: string; badge?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section aria-labelledby={id} className={`report-avoid-break group relative overflow-hidden rounded-[1.5rem] border border-[var(--border)] bg-gradient-to-br from-white via-white to-[#f6faff] p-5 shadow-[0_28px_70px_-46px_rgba(15,31,51,.55)] sm:p-6 ${className}`}>
+    <section aria-labelledby={id} className={`report-card report-avoid-break group relative overflow-hidden rounded-[1.5rem] border border-[var(--border)] bg-gradient-to-br from-white via-white to-[#f6faff] p-5 shadow-[0_28px_70px_-46px_rgba(15,31,51,.55)] sm:p-6 ${className}`}>
       <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-sky-400 via-blue-600 to-cyan-400" />
       <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-sky-400/10 blur-3xl" />
       <div className="relative mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -264,6 +264,25 @@ function ReportSkeleton() {
 
 export function ReportClient() {
   const [date, setDate] = useState<string>(() => localDateKey(new Date()));
+  const [preparingPrint, setPreparingPrint] = useState(false);
+  const printTimer = useRef<number | null>(null);
+  useEffect(() => {
+    const reset = () => setPreparingPrint(false);
+    window.addEventListener("afterprint", reset);
+    return () => {
+      window.removeEventListener("afterprint", reset);
+      if (printTimer.current) window.clearTimeout(printTimer.current);
+    };
+  }, []);
+  function exportPdf() {
+    if (preparingPrint) return;
+    setPreparingPrint(true);
+    if (printTimer.current) window.clearTimeout(printTimer.current);
+    printTimer.current = window.setTimeout(() => {
+      window.print();
+      printTimer.current = window.setTimeout(() => setPreparingPrint(false), 500);
+    }, 550);
+  }
   const query = useQuery({
     queryKey: ["reports", date],
     queryFn: async () => {
@@ -323,8 +342,8 @@ export function ReportClient() {
   const maxAgeCount = Math.max(1, ...ageGroups.map((group) => group.count));
 
   return (
-    <div className="report-page mx-auto max-w-[1400px] space-y-5 px-1 py-2 print:max-w-none print:space-y-4 print:px-0 print:py-0">
-      <section className="report-avoid-break relative overflow-hidden rounded-[1.5rem] border border-[var(--border)] bg-gradient-to-br from-[#0b1f3a] via-[#123a70] to-[#1d4ed8] p-5 text-white shadow-[0_32px_80px_-42px_rgba(11,31,58,.85)] sm:p-7">
+    <div className={`report-page mx-auto max-w-[1400px] space-y-5 px-1 py-2 print:max-w-none print:space-y-4 print:px-0 print:py-0 ${preparingPrint ? "report-print-prep" : ""}`}>
+      <section className="report-masthead report-avoid-break relative overflow-hidden rounded-[1.5rem] border border-[var(--border)] bg-gradient-to-br from-[#0b1f3a] via-[#123a70] to-[#1d4ed8] p-5 text-white shadow-[0_32px_80px_-42px_rgba(11,31,58,.85)] sm:p-7">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.14] [background-image:linear-gradient(rgba(255,255,255,.45)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.45)_1px,transparent_1px)] [background-size:40px_40px] [mask-image:linear-gradient(to_bottom_right,black,transparent_75%)]" />
         <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-sky-400/25 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-cyan-300/15 blur-3xl" />
@@ -351,7 +370,7 @@ export function ReportClient() {
               <span className="mb-1 block text-[9px] font-bold uppercase tracking-[0.14em] text-sky-200/80">Report day</span>
               <input type="date" value={effectiveDate} onChange={(event) => { if (event.target.value) setDate(event.target.value); }} className="h-11 w-full rounded-xl border border-white/20 bg-white/10 px-3 text-sm font-semibold text-white outline-none backdrop-blur transition focus:border-white/60 focus:ring-4 focus:ring-white/10 [color-scheme:dark] sm:w-auto" />
             </label>
-            <button type="button" onClick={() => window.print()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-bold text-[#0b1f3a] shadow-[0_18px_38px_-18px_rgba(0,0,0,.7)] transition hover:bg-sky-50 active:translate-y-px"><Download className="h-4 w-4" aria-hidden="true" />Export PDF</button>
+            <button type="button" onClick={exportPdf} disabled={preparingPrint} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-bold text-[#0b1f3a] shadow-[0_18px_38px_-18px_rgba(0,0,0,.7)] transition hover:bg-sky-50 active:translate-y-px disabled:opacity-70"><Download className="h-4 w-4" aria-hidden="true" />Export PDF</button>
           </div>
         </div>
       </section>
@@ -362,15 +381,15 @@ export function ReportClient() {
         <>
           <section aria-labelledby="report-verification-heading" className="space-y-3">
             <SectionHeading id="report-verification-heading" icon={BadgeCheck} title="Verification performance" hint="Confirmed attendees overall, by category and for the selected day" />
-            <div className="grid gap-4 lg:grid-cols-4">
-              <article className="report-avoid-break premium-card relative overflow-hidden p-5 sm:p-6 lg:col-span-2">
+            <div className="report-top-grid grid gap-4 lg:grid-cols-4">
+              <article className="report-overall-card report-avoid-break premium-card relative overflow-hidden p-5 sm:p-6 lg:col-span-2">
                 <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-sky-400 via-blue-600 to-cyan-400" />
                 <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-sky-400/10 blur-3xl" />
                 <div className="relative flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Total verified</p>
                     <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <span className="text-[3rem] font-black leading-none tracking-[-0.05em] tabular-nums text-slate-950 sm:text-[3.6rem]">{verified.total.toLocaleString()}</span>
+                      <span className="report-metric-value text-[3rem] font-black leading-none tracking-[-0.05em] tabular-nums text-slate-950 sm:text-[3.6rem]">{verified.total.toLocaleString()}</span>
                       <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">{verifiedPct}% of registered</span>
                     </p>
                     <p className="mt-2 text-xs text-slate-500">{registeredTotal.toLocaleString()} total registrations on record</p>
@@ -385,7 +404,7 @@ export function ReportClient() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Verified on selected day</p>
-                    <p className="mt-2.5 text-[2.6rem] font-black leading-none tracking-[-0.05em] tabular-nums text-slate-950">{dayVerified.total.toLocaleString()}</p>
+                    <p className="report-metric-value mt-2.5 text-[2.6rem] font-black leading-none tracking-[-0.05em] tabular-nums text-slate-950">{dayVerified.total.toLocaleString()}</p>
                     <p className="mt-1.5 text-[11px] font-semibold text-slate-500">{formatLongDate(effectiveDate)}</p>
                   </div>
                   <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.95rem] bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-[0_16px_30px_-14px_rgba(13,148,136,.7)]"><CalendarDays className="h-5 w-5" /></span>
@@ -398,7 +417,7 @@ export function ReportClient() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Total headcount</p>
-                    <p className="mt-2.5 text-[2.6rem] font-black leading-none tracking-[-0.05em] tabular-nums text-slate-950">{headcountDay.total.toLocaleString()}</p>
+                    <p className="report-metric-value mt-2.5 text-[2.6rem] font-black leading-none tracking-[-0.05em] tabular-nums text-slate-950">{headcountDay.total.toLocaleString()}</p>
                     <p className="mt-1.5 text-[11px] font-semibold text-slate-500">{formatLongDate(effectiveDate)}</p>
                   </div>
                   <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.95rem] bg-gradient-to-br from-cyan-500 to-sky-600 text-white shadow-[0_16px_30px_-14px_rgba(2,132,199,.7)]"><Users className="h-5 w-5" /></span>
@@ -407,7 +426,7 @@ export function ReportClient() {
               </article>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <div className="report-category-grid grid grid-cols-2 gap-3 xl:grid-cols-4">
               {REPORT_CATEGORIES.map((key) => {
                 const totals = verified.byCategory[key];
                 const meta = CATEGORY_STYLE[key];
@@ -420,7 +439,7 @@ export function ReportClient() {
                         <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-500 sm:text-[10px]">{categoryLabel(key)} verified</p>
                         <span className={`hidden h-6 w-6 items-center justify-center rounded-lg border sm:flex ${meta.chip}`} aria-hidden="true"><Users className="h-3 w-3" /></span>
                       </div>
-                      <p className="mt-2 text-[1.9rem] font-black leading-none tracking-[-0.04em] tabular-nums text-slate-950">{totals.total.toLocaleString()}</p>
+                      <p className="report-metric-value report-metric-value-sm mt-2 text-[1.9rem] font-black leading-none tracking-[-0.04em] tabular-nums text-slate-950">{totals.total.toLocaleString()}</p>
                       <div className="mt-3.5 grid grid-cols-2 gap-2 text-[10px] font-semibold sm:text-[11px]">
                         <span className="rounded-lg border border-blue-100 bg-blue-50/70 px-2 py-1.5 text-blue-700">Male <strong className="float-right tabular-nums">{totals.male.toLocaleString()}</strong></span>
                         <span className="rounded-lg border border-rose-100 bg-rose-50/70 px-2 py-1.5 text-rose-700">Female <strong className="float-right tabular-nums">{totals.female.toLocaleString()}</strong></span>
@@ -434,13 +453,13 @@ export function ReportClient() {
 
           <section aria-labelledby="report-daily-heading" className="space-y-3">
             <SectionHeading id="report-daily-heading" icon={BarChart3} title="Daily performance" hint="Daily verification totals, highest headcount and category min/max ranges" />
-            <div className="grid gap-4 xl:grid-cols-2">
+            <div className="report-daily-grid grid gap-4 xl:grid-cols-2">
               <ReportCard id="report-daily-verified-heading" icon={CalendarCheck} title="Verified attendees by day" subtitle="Total verified attendance recorded each day." badge={dailyVerifiedTotal > 0 ? <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700">Peak {dailyVerifiedPeak?.total.toLocaleString() ?? 0} · {dailyVerifiedPeak ? formatShortDate(dailyVerifiedPeak.date) : "—"}</span> : undefined}>
                 {dailyVerifiedTotal === 0 ? (
                   <EmptyPanel message="No verifications recorded yet. Daily verified totals will appear here as attendees are verified." />
                 ) : (
                   <>
-                    <div className="h-72 w-full">
+                    <div className="report-chart h-72 w-full">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={dailyVerifiedData} margin={{ top: 28, right: 10, left: -4, bottom: 4 }}>
                           <defs>
@@ -471,7 +490,7 @@ export function ReportClient() {
                   <EmptyPanel message="No headcount entries yet. Daily highest headcount totals will appear here once attendance is recorded." />
                 ) : (
                   <>
-                    <div className="h-72 w-full">
+                    <div className="report-chart h-72 w-full">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={dailyHeadcountData} margin={{ top: 28, right: 10, left: -4, bottom: 4 }}>
                           <defs>
@@ -503,14 +522,14 @@ export function ReportClient() {
                 icon={TrendingUp}
                 title="Min & max daily headcount by category"
                 subtitle="Minimum and maximum daily attendance totals recorded for each category."
-                className="xl:col-span-2"
+                className="report-minmax-card xl:col-span-2"
                 badge={<div className="flex items-center gap-2 text-[10px] font-bold"><span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-sky-700"><TrendingDown className="h-3 w-3" aria-hidden="true" />Min</span><span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-blue-700"><TrendingUp className="h-3 w-3" aria-hidden="true" />Max</span></div>}
               >
                 {!hasHeadcount ? (
                   <EmptyPanel message="No headcount entries yet. Min and max daily headcount will appear here once attendance is recorded." />
                 ) : (
                   <>
-                    <div className="h-72 w-full sm:h-80">
+                    <div className="report-chart report-chart-wide h-72 w-full sm:h-80">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={headcountData} margin={{ top: 24, right: 12, left: -4, bottom: 4 }} barGap={6}>
                           <defs>
@@ -537,7 +556,7 @@ export function ReportClient() {
             </div>
           </section>
 
-          <section className="report-avoid-break premium-card p-5 sm:p-6" aria-labelledby="report-heatmap-heading">
+          <section className="report-heatmap-card report-avoid-break premium-card p-5 sm:p-6" aria-labelledby="report-heatmap-heading">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="report-heatmap-heading" className="flex items-center gap-2 text-[12px] font-semibold tracking-[-0.01em] text-slate-900"><span className="h-3 w-[2px] rounded-full bg-gradient-to-b from-sky-500 to-blue-600" aria-hidden="true" />Group breakdown vs daily verification</h2>
@@ -603,7 +622,7 @@ export function ReportClient() {
 
                 {/* Tablet / desktop / print: full matrix */}
                 <div className="hidden overflow-x-auto pb-1 sm:block print:block print:overflow-visible">
-                  <table className="w-full min-w-[720px] border-separate border-spacing-1.5 text-[11px]" aria-label="Group by daily verification heatmap with gender breakdown">
+                  <table className="report-heatmap-table w-full min-w-[720px] border-separate border-spacing-1.5 text-[11px]" aria-label="Group by daily verification heatmap with gender breakdown">
                     <thead>
                       <tr>
                         <th scope="col" className="rounded-xl bg-gradient-to-b from-slate-50 to-slate-100/70 px-3 py-2.5 text-left text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">Group</th>
@@ -676,7 +695,7 @@ export function ReportClient() {
 
           <section aria-labelledby="report-charts-heading" className="space-y-3">
             <SectionHeading id="report-charts-heading" icon={LayoutGrid} title="Attendance & community" hint="Altar call responses, membership split and verified age groups" />
-            <div className="grid gap-4 xl:grid-cols-3">
+            <div className="report-community-grid grid gap-4 xl:grid-cols-3">
               <ReportCard id="report-altar-heading" icon={Flame} title="Altar call breakdown" subtitle="Male and female responses recorded across headcount messages." badge={<span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">{altarCall.total.toLocaleString()} total</span>}>
                 {altarCall.total === 0 ? (
                   <EmptyPanel message="No altar call responses recorded yet. Male and female totals will appear here as headcount entries are recorded." />
@@ -730,7 +749,7 @@ export function ReportClient() {
                   <EmptyPanel message="No verified attendees yet. The Members vs Non-Members split will appear once verifications are recorded." />
                 ) : (
                   <>
-                    <div className="h-52 w-full">
+                    <div className="report-donut h-52 w-full">
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie data={membershipData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={54} outerRadius={82} paddingAngle={3} isAnimationActive={false}>
@@ -762,7 +781,7 @@ export function ReportClient() {
                 ) : (
                   <div className="space-y-4">
                     {ageGroups.map((group) => (
-                      <div key={group.name} className="grid grid-cols-[minmax(0,6.25rem)_minmax(0,1fr)_auto] items-center gap-2.5 sm:grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto]">
+                      <div key={group.name} className="report-age-row grid grid-cols-[minmax(0,6.25rem)_minmax(0,1fr)_auto] items-center gap-2.5 sm:grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto]">
                         <span className="truncate text-[11px] font-semibold text-slate-600" title={group.name}>{group.name}</span>
                         <div className="h-3 overflow-hidden rounded-full bg-slate-100 shadow-inner" aria-hidden="true">
                           <div className="h-full rounded-full bg-gradient-to-r from-sky-400 via-blue-500 to-blue-600" style={{ width: `${Math.max(2, (group.count / maxAgeCount) * 100)}%` }} />
@@ -788,6 +807,11 @@ export function ReportClient() {
             <p>Confidential — for internal leadership review.</p>
           </footer>
         </>
+      )}
+      {preparingPrint && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-white/70 backdrop-blur-sm print:hidden" role="status" aria-live="polite">
+          <div className="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-xl"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />Preparing PDF…</div>
+        </div>
       )}
     </div>
   );

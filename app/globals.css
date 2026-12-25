@@ -301,12 +301,105 @@ canvas { max-width: 100%; }
 
 /* Executive report print / PDF export: clean A4 pages with vector text and exact colours. */
 @media print {
-  @page { size: A4 portrait; margin: 10mm; }
+  @page { size: A4 portrait; margin: 8mm; }
   html, body { background: #ffffff !important; background-image: none !important; }
   aside, header, .print-hide { display: none !important; }
   main { padding: 0 !important; }
-  .report-page { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+  .report-page { max-width: 194mm !important; width: 194mm !important; margin: 0 !important; padding: 0 !important; }
   .report-page * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   .report-avoid-break { break-inside: avoid; page-break-inside: avoid; }
+  .report-section-heading { break-after: avoid; page-break-after: avoid; }
   .executive-table-wrap { overflow: visible !important; }
+
+  /* Compact executive print layout: fills A4 pages without large gaps and keeps charts on-page */
+  .report-page > :not([hidden]) ~ :not([hidden]) { margin-top: 10px !important; }
+  .report-page .premium-card, .report-page .report-card { padding: 12px !important; border-radius: 14px !important; box-shadow: none !important; }
+
+  .report-page .report-masthead { padding: 14px 18px !important; border-radius: 14px !important; box-shadow: none !important; }
+  .report-masthead > div.relative > div:first-child > span:first-child { width: 38px !important; height: 38px !important; padding: 5px !important; border-radius: 10px !important; }
+  .report-masthead > div.relative > div:first-child > div > p:first-child { font-size: 8px !important; }
+  .report-masthead h1 { font-size: 26px !important; margin-top: 3px !important; }
+  .report-masthead > div.relative > div:first-child > div > p:nth-of-type(2) { font-size: 9.5px !important; line-height: 1.35 !important; margin-top: 4px !important; }
+  .report-masthead > div.relative > div:first-child > div > div { margin-top: 8px !important; font-size: 9px !important; row-gap: 2px !important; }
+
+  .report-section-heading { gap: 8px !important; padding-left: 0 !important; padding-right: 0 !important; }
+  .report-section-heading > div > span:first-child { width: 26px !important; height: 26px !important; border-radius: 8px !important; }
+  .report-section-heading h2 { font-size: 10px !important; }
+  .report-section-heading p { font-size: 9px !important; margin-top: 1px !important; }
+
+  .report-card > div:first-child { margin-bottom: 8px !important; }
+  .report-card h3 { font-size: 10px !important; gap: 6px !important; }
+  .report-card h3 > span:first-child { width: 22px !important; height: 22px !important; border-radius: 7px !important; }
+  .report-card h3 + p { font-size: 9px !important; line-height: 1.35 !important; margin-top: 3px !important; padding-left: 28px !important; }
+
+  .report-top-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .report-overall-card { grid-column: span 2 !important; }
+  .report-category-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .report-daily-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+  .report-minmax-card { grid-column: span 2 !important; }
+  .report-community-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .report-metric-value { font-size: 28px !important; }
+  .report-metric-value-sm { font-size: 21px !important; }
+
+  .report-chart { height: 155px !important; }
+  .report-chart-wide { height: 185px !important; }
+
+  .report-heatmap-table { min-width: 0 !important; width: 100% !important; border-spacing: 4px !important; }
+  .report-heatmap-table th, .report-heatmap-table td { padding: 4px 6px !important; min-width: 0 !important; max-width: none !important; }
+  .report-heatmap-table th span, .report-heatmap-table td span { font-size: 9px !important; }
+  .report-heatmap-table th span span, .report-heatmap-table td span span { font-size: 8px !important; }
+  .report-heatmap-tile { min-width: 0 !important; min-height: 48px !important; padding: 5px 2px !important; border-radius: 10px !important; }
+  .report-heatmap-tile > span:first-child { font-size: 14px !important; }
+  .report-heatmap-tile > span:nth-child(2) { font-size: 8px !important; margin-top: 2px !important; }
+  .report-heatmap-tile > span:nth-child(3) { margin-top: 4px !important; max-width: 34px !important; }
+
+  .report-donut { height: 170px !important; }
+  .report-donut + div { margin-top: 6px !important; gap: 6px !important; }
+  .report-age-row { gap: 6px !important; }
+  .report-age-row > span { font-size: 9px !important; }
+  .report-age-row > div { height: 8px !important; }
+  .report-page footer { padding-top: 8px !important; font-size: 8px !important; }
 }
+
+/* Screen preparation state before opening print dialog: lay out report at exact A4 content width so charts measure correctly */
+.report-page.report-print-prep { width: 194mm !important; max-width: 194mm !important; margin-left: auto !important; margin-right: auto !important; }
+.report-print-prep > :not([hidden]) ~ :not([hidden]) { margin-top: 10px !important; }
+.report-print-prep .premium-card, .report-print-prep .report-card { padding: 12px !important; border-radius: 14px !important; box-shadow: none !important; }
+.report-print-prep .report-masthead { padding: 14px 18px !important; border-radius: 14px !important; box-shadow: none !important; }
+.report-print-prep .report-masthead > div.relative > div:first-child > span:first-child { width: 38px !important; height: 38px !important; padding: 5px !important; border-radius: 10px !important; }
+.report-print-prep .report-masthead h1 { font-size: 26px !important; margin-top: 3px !important; }
+.report-print-prep .report-masthead > div.relative > div:first-child > div > p:first-child { font-size: 8px !important; }
+.report-print-prep .report-masthead > div.relative > div:first-child > div > p:nth-of-type(2) { font-size: 9.5px !important; line-height: 1.35 !important; margin-top: 4px !important; }
+.report-print-prep .report-masthead > div.relative > div:first-child > div > div { margin-top: 8px !important; font-size: 9px !important; row-gap: 2px !important; }
+.report-print-prep .report-section-heading { gap: 8px !important; padding-left: 0 !important; padding-right: 0 !important; }
+.report-print-prep .report-section-heading > div > span:first-child { width: 26px !important; height: 26px !important; border-radius: 8px !important; }
+.report-print-prep .report-section-heading h2 { font-size: 10px !important; }
+.report-print-prep .report-section-heading p { font-size: 9px !important; margin-top: 1px !important; }
+.report-print-prep .report-card > div:first-child { margin-bottom: 8px !important; }
+.report-print-prep .report-card h3 { font-size: 10px !important; gap: 6px !important; }
+.report-print-prep .report-card h3 > span:first-child { width: 22px !important; height: 22px !important; border-radius: 7px !important; }
+.report-print-prep .report-card h3 + p { font-size: 9px !important; line-height: 1.35 !important; margin-top: 3px !important; padding-left: 28px !important; }
+.report-print-prep .report-top-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 8px !important; }
+.report-print-prep .report-overall-card { grid-column: span 2 !important; }
+.report-print-prep .report-category-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 8px !important; }
+.report-print-prep .report-daily-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+.report-print-prep .report-minmax-card { grid-column: span 2 !important; }
+.report-print-prep .report-community-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+.report-print-prep .report-metric-value { font-size: 28px !important; }
+.report-print-prep .report-metric-value-sm { font-size: 21px !important; }
+.report-print-prep .report-chart { height: 155px !important; }
+.report-print-prep .report-chart-wide { height: 185px !important; }
+.report-print-prep .report-heatmap-table { min-width: 0 !important; width: 100% !important; border-spacing: 4px !important; }
+.report-print-prep .report-heatmap-table th, .report-print-prep .report-heatmap-table td { padding: 4px 6px !important; min-width: 0 !important; max-width: none !important; }
+.report-print-prep .report-heatmap-table th span, .report-print-prep .report-heatmap-table td span { font-size: 9px !important; }
+.report-print-prep .report-heatmap-table th span span, .report-print-prep .report-heatmap-table td span span { font-size: 8px !important; }
+.report-print-prep .report-heatmap-tile { min-width: 0 !important; min-height: 48px !important; padding: 5px 2px !important; border-radius: 10px !important; }
+.report-print-prep .report-heatmap-tile > span:first-child { font-size: 14px !important; }
+.report-print-prep .report-heatmap-tile > span:nth-child(2) { font-size: 8px !important; margin-top: 2px !important; }
+.report-print-prep .report-heatmap-tile > span:nth-child(3) { margin-top: 4px !important; max-width: 34px !important; }
+.report-print-prep .report-donut { height: 170px !important; }
+.report-print-prep .report-donut + div { margin-top: 6px !important; gap: 6px !important; }
+.report-print-prep .report-age-row { gap: 6px !important; }
+.report-print-prep .report-age-row > span { font-size: 9px !important; }
+.report-print-prep .report-age-row > div { height: 8px !important; }
+.report-print-prep footer { padding-top: 8px !important; font-size: 8px !important; }
