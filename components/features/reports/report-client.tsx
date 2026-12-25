@@ -451,7 +451,7 @@ export function ReportClient() {
                           <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit", fontWeight: 600 }} tickLine={false} axisLine={false} tickMargin={10} />
                           <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit" }} tickLine={false} axisLine={false} width={40} />
                           <Tooltip content={<DailyVerifiedTooltip />} cursor={{ fill: "rgba(37,99,235,0.06)", radius: 12 }} />
-                          <Bar dataKey="total" radius={[10, 10, 4, 4]} maxBarSize={64} animationDuration={700}>
+                          <Bar dataKey="total" radius={[10, 10, 4, 4]} maxBarSize={64} isAnimationActive={false}>
                             {dailyVerifiedData.map((entry) => <Cell key={entry.date} fill={dailyVerifiedPeak && entry.date === dailyVerifiedPeak.date ? "url(#reportVerifiedPeak)" : "url(#reportVerifiedBar)"} />)}
                             <LabelList dataKey="total" position="top" offset={8} fill="var(--primary)" fontSize={12} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
                           </Bar>
@@ -482,7 +482,7 @@ export function ReportClient() {
                           <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit", fontWeight: 600 }} tickLine={false} axisLine={false} tickMargin={10} />
                           <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit" }} tickLine={false} axisLine={false} width={40} />
                           <Tooltip content={<DailyHeadcountTooltip />} cursor={{ fill: "rgba(37,99,235,0.06)", radius: 12 }} />
-                          <Bar dataKey="total" radius={[10, 10, 4, 4]} maxBarSize={64} animationDuration={700}>
+                          <Bar dataKey="total" radius={[10, 10, 4, 4]} maxBarSize={64} isAnimationActive={false}>
                             {dailyHeadcountData.map((entry) => <Cell key={entry.date} fill={peakHeadcount && entry.date === peakHeadcount.date ? "url(#reportHeadcountPeak)" : "url(#reportHeadcountBar)"} />)}
                             <LabelList dataKey="total" position="top" offset={8} fill="var(--primary)" fontSize={12} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
                           </Bar>
@@ -521,10 +521,10 @@ export function ReportClient() {
                           <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit", fontWeight: 600 }} tickLine={false} axisLine={false} tickMargin={10} />
                           <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit" }} tickLine={false} axisLine={false} width={40} />
                           <Tooltip content={<MinMaxHeadcountTooltip />} cursor={{ fill: "rgba(37,99,235,0.06)", radius: 12 }} />
-                          <Bar dataKey="min" name="Min daily headcount" fill="url(#reportMinHeadcountBar)" radius={[8, 8, 0, 0]} maxBarSize={46}>
+                          <Bar dataKey="min" name="Min daily headcount" fill="url(#reportMinHeadcountBar)" radius={[8, 8, 0, 0]} maxBarSize={46} isAnimationActive={false}>
                             <LabelList dataKey="min" position="top" offset={8} fill="#64748b" fontSize={11} fontWeight={700} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
                           </Bar>
-                          <Bar dataKey="max" name="Max daily headcount" fill="url(#reportMaxHeadcountBar)" radius={[8, 8, 0, 0]} maxBarSize={46}>
+                          <Bar dataKey="max" name="Max daily headcount" fill="url(#reportMaxHeadcountBar)" radius={[8, 8, 0, 0]} maxBarSize={46} isAnimationActive={false}>
                             <LabelList dataKey="max" position="top" offset={8} fill="var(--primary)" fontSize={11} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
                           </Bar>
                         </BarChart>

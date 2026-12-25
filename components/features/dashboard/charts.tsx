@@ -200,6 +200,7 @@ export function BarDistributionChart({
             radius={[6, 6, 0, 0]}
             fillOpacity={0.95}
             fill={`url(#${gradientId(colors[0])})`}
+            isAnimationActive={false}
           >
             {chartData.map((entry, index) => (
               <Cell key={`cell-${index}`} fill={`url(#${gradientId(colors[index % colors.length])})`} />
@@ -335,8 +336,7 @@ export function TrendChart({
             activeDot={{ r: 6, fill: "#0ea5e9", stroke: "#fff", strokeWidth: 2 }}
             strokeLinecap="round"
             strokeLinejoin="round"
-            animationDuration={800}
-            animationEasing="ease-out"
+            isAnimationActive={false}
           />
         </LineChart>
       </ResponsiveContainer>
