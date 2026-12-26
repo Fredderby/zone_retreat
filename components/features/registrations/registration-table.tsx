@@ -147,6 +147,17 @@ export function RegistrationTable({ canDelete = false }: { canDelete?: boolean }
     [selectedColumns],
   );
 
+  const excelUrl = useMemo(() => {
+    const p = new URLSearchParams(searchParams.toString());
+    const trimmedSearch = search.trim();
+    if (trimmedSearch) p.set("q", trimmedSearch); else p.delete("q");
+    p.delete("page"); p.delete("pageSize"); p.delete("format"); p.delete("columns");
+    for (const key of REMOVED_FILTER_PARAMS) p.delete(key);
+    p.set("columns", selectedColumnDefs.map((column) => column.key).join(","));
+    p.set("format", "xlsx");
+    return `/api/registrations/export?${p.toString()}`;
+  }, [searchParams, search, selectedColumnDefs]);
+
   function toggleColumn(key: string) {
     setSelectedColumns((current) => {
       if (current.includes(key)) {
@@ -241,7 +252,7 @@ export function RegistrationTable({ canDelete = false }: { canDelete?: boolean }
         eyebrow="Registration desk"
         title="Registrations"
         description="Search the full participant register, verify records, inspect attendance details and prepare filtered PDF exports."
-        actions={<><Link href="/import" className="header-action-secondary">Import registrations</Link><button type="button" onClick={() => void exportPdf()} disabled={preparingPrint} aria-label="Export filtered to PDF" className="header-action-primary disabled:opacity-70"><Download className="h-4 w-4" />Export PDF</button></>}
+        actions={<><Link href="/import" className="header-action-secondary">Import registrations</Link><a href={excelUrl} download aria-label={`Export filtered registrations to Excel (${total.toLocaleString()} matching)`} className="header-action-secondary"><Download className="h-4 w-4" />Export Excel</a><button type="button" onClick={() => void exportPdf()} disabled={preparingPrint} aria-label="Export filtered to PDF" className="header-action-primary disabled:opacity-70"><Download className="h-4 w-4" />Export PDF</button></>}
         meta={<><span>{total.toLocaleString()} matching records</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Name, category, membership, region and verification filters</span></>}
       />
 
@@ -258,6 +269,7 @@ export function RegistrationTable({ canDelete = false }: { canDelete?: boolean }
             <div className="hidden items-center gap-1.5 text-xs font-semibold text-slate-500 sm:flex"><span className={`h-1.5 w-1.5 rounded-full bg-emerald-400 ${query.isFetching ? "animate-pulse" : ""}`} />{query.isFetching ? "Syncing…" : "Auto-updating · no reload needed"}</div>
             <button type="button" onClick={() => setShowColumnPicker((open) => !open)} aria-expanded={showColumnPicker} aria-controls="registration-column-picker" className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition sm:min-h-9 ${showColumnPicker ? "border-sky-300 bg-sky-100 text-sky-800" : "border-slate-200 bg-white text-slate-600 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"}`}><Settings2 className="h-3.5 w-3.5" aria-hidden="true" />Columns ({selectedColumns.length})</button>
             {activeFilterCount > 0 && <button type="button" onClick={clearFilters} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 sm:min-h-9"><X className="h-3.5 w-3.5" aria-hidden="true" />Clear {activeFilterCount} filter{activeFilterCount === 1 ? "" : "s"}</button>}
+            <a href={excelUrl} download aria-label={`Export filtered registrations to Excel (${total.toLocaleString()} matching)`} title="Download the currently filtered registrations as an Excel file" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 sm:min-h-9"><Download className="h-3.5 w-3.5" aria-hidden="true" />Export Excel</a>
             <button type="button" onClick={() => void exportPdf()} disabled={preparingPrint} aria-label={`Export filtered registrations to PDF (${total.toLocaleString()} matching)`} title="Download the currently filtered registrations as a premium PDF" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 transition hover:border-sky-300 hover:bg-sky-100 disabled:opacity-60 sm:min-h-9"><Download className="h-3.5 w-3.5" aria-hidden="true" />Export PDF{activeFilterCount > 0 ? ` (${total.toLocaleString()})` : ""}</button>
           </div>
         </div>
@@ -269,8 +281,8 @@ export function RegistrationTable({ canDelete = false }: { canDelete?: boolean }
           <div id="registration-column-picker" className="mt-3 rounded-xl border border-sky-100 bg-sky-50/50 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-bold text-slate-800">PDF columns</p>
-                <p className="mt-0.5 text-[11px] text-slate-500">Choose which columns appear in the exported PDF register.</p>
+                <p className="text-xs font-bold text-slate-800">Export columns</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">Choose which columns appear in the exported PDF and Excel register.</p>
               </div>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => setSelectedColumns(ALL_COLUMN_KEYS)} className="inline-flex min-h-9 items-center rounded-lg border border-sky-200 bg-white px-2.5 text-[11px] font-bold text-sky-700 transition hover:bg-sky-50">All columns</button>
