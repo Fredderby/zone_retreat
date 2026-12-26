@@ -371,7 +371,7 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
         <PrintSectionTitle title="Attendance depth" subtitle="Category min/max headcount ranges and daily group verification matrix" />
         <PrintCard className="flex flex-col p-3.5">
           <div className="flex items-start justify-between gap-2">
-            <div><h3 className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-800">Min &amp; max daily headcount by category</h3><p className="mt-0.5 text-[8.5px] text-slate-500">Minimum and maximum daily attendance totals recorded for each category.</p></div>
+            <div><h3 className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-800">Min &amp; max daily headcount by category</h3><p className="mt-0.5 text-[8.5px] text-slate-500">Each category&apos;s highest message per day, compared across recorded days.</p></div>
             <div className="flex items-center gap-1.5 text-[8px] font-bold"><span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-700"><TrendingDown className="h-2.5 w-2.5" aria-hidden="true" />Min</span><span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-blue-700"><TrendingUp className="h-2.5 w-2.5" aria-hidden="true" />Max</span></div>
           </div>
           {!hasHeadcount ? <div className="mt-2"><EmptyBlock message="No headcount entries recorded yet." /></div> : (

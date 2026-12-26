@@ -243,7 +243,8 @@ export function computeHeadcountRanges(entries: HeadcountEntryLike[]): Headcount
   const daily = new Map<string, number>();
   for (const entry of selectDailyHeadcountEntries(entries)) {
     const key = `${String(entry.category).toUpperCase()}|${entry.date}`;
-    daily.set(key, (daily.get(key) ?? 0) + entry.total);
+    const current = daily.get(key);
+    if (current === undefined || entry.total > current) daily.set(key, entry.total);
   }
   const byCategory = new Map<string, { date: string; total: number }[]>();
   for (const [key, total] of daily.entries()) {

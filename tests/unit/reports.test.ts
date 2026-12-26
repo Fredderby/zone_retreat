@@ -10,6 +10,7 @@ import {
   computeVerifiedSummary,
   selectDailyHeadcountEntries,
   buildVerificationHeatmap,
+  REPORT_CATEGORIES,
 } from "../../lib/reports";
 
 describe("report verified summary", () => {
@@ -140,10 +141,28 @@ describe("headcount ranges", () => {
       { ...base, id: "4", category: "YOUTH", date: "2026-12-25", messageNumber: "Msg 1", maleCount: 20, femaleCount: 20 },
     ] as const;
     const ranges = computeHeadcountRanges(entries.map((e) => ({ ...e })));
-    expect(ranges.ADULT).toMatchObject({ min: 100, max: 170, days: 2, minDate: "2026-12-24", maxDate: "2026-12-25" });
+    expect(ranges.ADULT).toMatchObject({ min: 100, max: 150, days: 2, minDate: "2026-12-24", maxDate: "2026-12-25" });
     expect(ranges.YOUTH).toMatchObject({ min: 40, max: 40, days: 1 });
     expect(ranges.CHILDREN).toBeNull();
     expect(ranges.CAMPUS).toBeNull();
+  });
+
+  it("uses each category's highest message per day for ranges so category maxes sum to the highest daily headcount", () => {
+    const entries = [
+      { ...base, id: "a1", category: "ADULT", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 1", maleCount: 90, femaleCount: 60 },
+      { ...base, id: "a2", category: "ADULT", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 2", maleCount: 10, femaleCount: 10 },
+      { ...base, id: "y1", category: "YOUTH", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 1", maleCount: 30, femaleCount: 20 },
+      { ...base, id: "c1", category: "CAMPUS", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 1", maleCount: 12, femaleCount: 8 },
+      { ...base, id: "ch1", category: "CHILDREN", date: "2026-12-25", dayLabel: "Day 2", messageNumber: "Msg 1", maleCount: 25, femaleCount: 25 },
+    ];
+    const ranges = computeHeadcountRanges(entries);
+    expect(ranges.ADULT).toMatchObject({ min: 150, max: 150 });
+    expect(ranges.YOUTH).toMatchObject({ min: 50, max: 50 });
+    expect(ranges.CHILDREN).toMatchObject({ min: 50, max: 50 });
+    expect(ranges.CAMPUS).toMatchObject({ min: 20, max: 20 });
+    const categoryMaxTotal = REPORT_CATEGORIES.reduce((sum, key) => sum + (ranges[key]?.max ?? 0), 0);
+    const dailyHighest = computeDailyHighestHeadcount(entries)[0]?.total;
+    expect(categoryMaxTotal).toBe(dailyHighest);
   });
 });
 

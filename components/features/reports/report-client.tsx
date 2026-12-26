@@ -523,7 +523,7 @@ export function ReportClient() {
                 id="report-minmax-heading"
                 icon={TrendingUp}
                 title="Min & max daily headcount by category"
-                subtitle="Minimum and maximum daily attendance totals recorded for each category."
+                subtitle="Each category's highest message per day, compared across recorded days."
                 className="report-minmax-card xl:col-span-2"
                 badge={<div className="flex items-center gap-2 text-[10px] font-bold"><span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-sky-700"><TrendingDown className="h-3 w-3" aria-hidden="true" />Min</span><span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-blue-700"><TrendingUp className="h-3 w-3" aria-hidden="true" />Max</span></div>}
               >
