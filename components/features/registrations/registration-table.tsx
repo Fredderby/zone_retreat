@@ -1,21 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { invalidateFor, queryKeys } from "@/lib/query/keys";
-import { ArrowDown, ArrowUp, ArrowUpDown, BookUser, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, LoaderCircle, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, BookUser, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, LoaderCircle, Search, Settings2, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/features/dashboard/stat-card";
 import { MobileRegistrationCards } from "./mobile-registration-cards";
+import { RegistrationPrintDocument, type RegistrationPrintData, type RegistrationPrintColumn } from "./registration-print-document";
 
 type RegistrationRow = { [key: string]: string | number | boolean | null };
 type FilterOptions = { regions: string[]; districts: string[]; assemblies: string[]; ageGroups: string[]; churchStatuses: string[] };
 
 const REMOVED_FILTER_PARAMS = ["district", "assembly", "churchStatus"] as const;
-const CLEAR_FILTER_PARAMS = ["q", "category", "ageGroup", "region", "verified", ...REMOVED_FILTER_PARAMS] as const;
+const CLEAR_FILTER_PARAMS = ["q", "category", "membership", "region", "verified", ...REMOVED_FILTER_PARAMS] as const;
 const PAGE_SIZE_OPTIONS = ["10", "20", "50", "100"];
 const LIVE_REFRESH_MS = 5000;
 
@@ -32,10 +33,12 @@ const columns = [
 
 const filters = [
   ["category", "All categories", [["Adult", "Adult"], ["Youth", "Youth"], ["Children", "Children"], ["Campus", "Campus"]]],
-  ["ageGroup", "All age groups", null],
+  ["membership", "Membership status: all", [["NON_MEMBER", "Non-member"], ["MEMBER", "Member"]]],
   ["region", "All regions", null],
   ["verified", "Verification: all", [["verified", "Verified"], ["unverified", "Unverified"]]],
 ] as const;
+
+const ALL_COLUMN_KEYS = columns.map(([key]) => key) as string[];
 
 function cell(value: unknown, fallback = "—"): string {
   const trimmed = String(value ?? "").trim();
@@ -74,6 +77,20 @@ export function RegistrationTable({ canDelete = false }: { canDelete?: boolean }
   const [deleteTarget, setDeleteTarget] = useState<RegistrationRow | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [selectedColumns, setSelectedColumns] = useState<string[]>(ALL_COLUMN_KEYS);
+  const [showColumnPicker, setShowColumnPicker] = useState(false);
+  const [preparingPrint, setPreparingPrint] = useState(false);
+  const [printJob, setPrintJob] = useState<RegistrationPrintData | null>(null);
+  const printTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    const reset = () => { setPreparingPrint(false); setPrintJob(null); };
+    window.addEventListener("afterprint", reset);
+    return () => {
+      window.removeEventListener("afterprint", reset);
+      if (printTimer.current) window.clearTimeout(printTimer.current);
+    };
+  }, []);
 
   const queryString = useMemo(() => {
     const p = new URLSearchParams(searchParams.toString());
@@ -125,14 +142,64 @@ export function RegistrationTable({ canDelete = false }: { canDelete?: boolean }
   const activeFilterCount = CLEAR_FILTER_PARAMS.filter((key) => Boolean(current[key])).length;
   const verifiedOnPage = rows.filter((row) => row.verificationStatus === "VERIFIED").length;
 
-  const exportUrl = useMemo(() => {
-    const p = new URLSearchParams(searchParams.toString());
+  const selectedColumnDefs: RegistrationPrintColumn[] = useMemo(
+    () => columns.filter(([key]) => selectedColumns.includes(key)).map(([key, label]) => ({ key, label })),
+    [selectedColumns],
+  );
+
+  function toggleColumn(key: string) {
+    setSelectedColumns((current) => {
+      if (current.includes(key)) {
+        if (current.length === 1) return current;
+        return current.filter((entry) => entry !== key);
+      }
+      return columns.map(([entry]) => entry).filter((entry) => entry === key || current.includes(entry));
+    });
+  }
+
+  function printFilterSummary(): string[] {
+    const chips: string[] = [];
     const trimmedSearch = search.trim();
-    if (trimmedSearch) p.set("q", trimmedSearch); else p.delete("q");
-    p.delete("page"); p.delete("pageSize");
-    for (const key of REMOVED_FILTER_PARAMS) p.delete(key);
-    return `/api/registrations/export?${p.toString()}`;
-  }, [searchParams, search]);
+    if (trimmedSearch) chips.push(`Search: ${trimmedSearch}`);
+    if (current.category) chips.push(`Category: ${current.category}`);
+    if (current.membership) chips.push(`Membership: ${current.membership === "NON_MEMBER" ? "Non-member" : "Member"}`);
+    if (current.region) chips.push(`Region: ${current.region}`);
+    if (current.verified) chips.push(`Verification: ${current.verified === "verified" ? "Verified" : "Unverified"}`);
+    return chips;
+  }
+
+  async function exportPdf() {
+    if (preparingPrint) return;
+    if (!selectedColumns.length) {
+      toast.error("Select at least one column to export.");
+      return;
+    }
+    setPreparingPrint(true);
+    try {
+      const p = new URLSearchParams(searchParams.toString());
+      const trimmedSearch = search.trim();
+      if (trimmedSearch) p.set("q", trimmedSearch); else p.delete("q");
+      p.delete("page"); p.delete("pageSize"); p.delete("format");
+      for (const key of REMOVED_FILTER_PARAMS) p.delete(key);
+      p.set("format", "json");
+      const response = await fetch(`/api/registrations/export?${p.toString()}`);
+      if (!response.ok) throw new Error("Could not prepare the PDF export.");
+      const body = await response.json() as { rows: RegistrationRow[]; generatedAt?: string };
+      setPrintJob({
+        rows: body.rows ?? [],
+        columns: selectedColumnDefs,
+        filters: printFilterSummary(),
+        generatedAt: body.generatedAt ?? new Date().toISOString(),
+      });
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
+      window.print();
+      printTimer.current = window.setTimeout(() => { setPreparingPrint(false); setPrintJob(null); }, 800);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not prepare the PDF export.");
+      setPreparingPrint(false);
+      setPrintJob(null);
+    }
+  }
 
   const filterOptions = (key: string): string[] => {
     if (key === "ageGroup") return options.data?.ageGroups ?? [];
@@ -168,13 +235,14 @@ export function RegistrationTable({ canDelete = false }: { canDelete?: boolean }
   function setPageSize(value: string) { setParam("pageSize", value); }
 
   return (
-    <div className="mx-auto max-w-[1500px] space-y-4 px-1 py-2">
+    <>
+    <div className="registration-screen mx-auto max-w-[1500px] space-y-4 px-1 py-2">
       <PageHeader
         eyebrow="Registration desk"
         title="Registrations"
-        description="Search the full participant register, verify records, inspect attendance details and prepare filtered exports."
-        actions={<><Link href="/import" className="header-action-secondary">Import registrations</Link><a href={exportUrl} aria-label="Export filtered to Excel" className="header-action-primary"><Download className="h-4 w-4" />Export filtered</a></>}
-        meta={<><span>{total.toLocaleString()} matching records</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Name, contact, region, role and verification filters</span></>}
+        description="Search the full participant register, verify records, inspect attendance details and prepare filtered PDF exports."
+        actions={<><Link href="/import" className="header-action-secondary">Import registrations</Link><button type="button" onClick={() => void exportPdf()} disabled={preparingPrint} aria-label="Export filtered to PDF" className="header-action-primary disabled:opacity-70"><Download className="h-4 w-4" />Export PDF</button></>}
+        meta={<><span>{total.toLocaleString()} matching records</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Name, category, membership, region and verification filters</span></>}
       />
 
       <section className="grid gap-3 sm:grid-cols-3" aria-label="Registration view summary">
@@ -188,14 +256,40 @@ export function RegistrationTable({ canDelete = false }: { canDelete?: boolean }
           <div><p className="text-sm font-semibold text-slate-950">Search &amp; refine</p><p className="mt-0.5 text-xs text-slate-500">Find any registration and narrow what you need.</p></div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="hidden items-center gap-1.5 text-xs font-semibold text-slate-500 sm:flex"><span className={`h-1.5 w-1.5 rounded-full bg-emerald-400 ${query.isFetching ? "animate-pulse" : ""}`} />{query.isFetching ? "Syncing…" : "Auto-updating · no reload needed"}</div>
+            <button type="button" onClick={() => setShowColumnPicker((open) => !open)} aria-expanded={showColumnPicker} aria-controls="registration-column-picker" className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition sm:min-h-9 ${showColumnPicker ? "border-sky-300 bg-sky-100 text-sky-800" : "border-slate-200 bg-white text-slate-600 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"}`}><Settings2 className="h-3.5 w-3.5" aria-hidden="true" />Columns ({selectedColumns.length})</button>
             {activeFilterCount > 0 && <button type="button" onClick={clearFilters} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 sm:min-h-9"><X className="h-3.5 w-3.5" aria-hidden="true" />Clear {activeFilterCount} filter{activeFilterCount === 1 ? "" : "s"}</button>}
-            <a href={exportUrl} download aria-label={`Export filtered registrations to Excel (${total.toLocaleString()} matching)`} title="Download the currently filtered registrations as an Excel file" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 transition hover:border-sky-300 hover:bg-sky-100 sm:min-h-9"><Download className="h-3.5 w-3.5" aria-hidden="true" />Export filtered{activeFilterCount > 0 ? ` (${total.toLocaleString()})` : ""}</a>
+            <button type="button" onClick={() => void exportPdf()} disabled={preparingPrint} aria-label={`Export filtered registrations to PDF (${total.toLocaleString()} matching)`} title="Download the currently filtered registrations as a premium PDF" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 transition hover:border-sky-300 hover:bg-sky-100 disabled:opacity-60 sm:min-h-9"><Download className="h-3.5 w-3.5" aria-hidden="true" />Export PDF{activeFilterCount > 0 ? ` (${total.toLocaleString()})` : ""}</button>
           </div>
         </div>
         <div className="grid gap-3 lg:grid-cols-4">
           <label className="relative lg:col-span-2"><span className="sr-only">Search registrations</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, contact number or email…" className="premium-input h-10 w-full pl-9 pr-3 text-sm" /></label>
           {filters.map(([key, label, staticOptions]) => { const keyString = String(key); return <label key={keyString} className="text-sm"><span className="sr-only">{label}</span><select value={current[keyString] ?? ""} onChange={(e) => setParam(keyString, e.target.value)} className="premium-input h-10 w-full px-3"><option value="">{label}</option>{(staticOptions ? [...staticOptions] : filterOptions(keyString).map((value) => [value, value] as const)).map(([value, text]) => <option key={String(value)} value={String(value)}>{String(text)}</option>)}</select></label>; })}
         </div>
+        {showColumnPicker && (
+          <div id="registration-column-picker" className="mt-3 rounded-xl border border-sky-100 bg-sky-50/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-slate-800">PDF columns</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">Choose which columns appear in the exported PDF register.</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setSelectedColumns(ALL_COLUMN_KEYS)} className="inline-flex min-h-9 items-center rounded-lg border border-sky-200 bg-white px-2.5 text-[11px] font-bold text-sky-700 transition hover:bg-sky-50">All columns</button>
+                <button type="button" onClick={() => setShowColumnPicker(false)} className="inline-flex min-h-9 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50">Done</button>
+              </div>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+              {columns.map(([key, label]) => {
+                const checked = selectedColumns.includes(key);
+                return (
+                  <label key={key} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-semibold transition ${checked ? "border-sky-300 bg-white text-sky-800 shadow-sm" : "border-slate-200 bg-white/70 text-slate-600 hover:border-sky-200"}`}>
+                    <input type="checkbox" checked={checked} onChange={() => toggleColumn(key)} disabled={checked && selectedColumns.length === 1} className="h-4 w-4 accent-[var(--secondary)]" />
+                    <span>{label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       <MobileRegistrationCards
@@ -258,5 +352,12 @@ export function RegistrationTable({ canDelete = false }: { canDelete?: boolean }
         </div>
       )}
     </div>
+    {printJob && <RegistrationPrintDocument data={printJob} />}
+    {preparingPrint && (
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-white/70 backdrop-blur-sm print:hidden" role="status" aria-live="polite">
+        <div className="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-xl"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />Preparing PDF…</div>
+      </div>
+    )}
+    </>
   );
 }

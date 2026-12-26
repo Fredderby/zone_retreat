@@ -1,5 +1,6 @@
 import type { HeadcountCategory } from "./headcount-data";
 import { percentage } from "./analytics/percentage";
+import { isNonMemberRole } from "./membership";
 
 export const REPORT_CATEGORIES: HeadcountCategory[] = ["ADULT", "YOUTH", "CHILDREN", "CAMPUS"];
 
@@ -275,8 +276,7 @@ export type MembershipBreakdown = { members: number; nonMembers: number; total: 
 export function computeMembershipBreakdown(rows: { departmentUnit: string | null }[]): MembershipBreakdown {
   let nonMembers = 0;
   for (const row of rows) {
-    const normalized = (row.departmentUnit ?? "").trim().toLowerCase().replace(/[\s_-]+/g, " ");
-    if (normalized === "non member") nonMembers += 1;
+    if (isNonMemberRole(row.departmentUnit)) nonMembers += 1;
   }
   return { members: rows.length - nonMembers, nonMembers, total: rows.length };
 }

@@ -26,6 +26,20 @@ describe("registration query filters", () => {
     expect(registrationWhere({ assembly: "Capital hill" }).normalizedLocalAssembly).toBe("capital hill");
   });
 
+  it("filters by category and membership status defined as every role except Non-Member", async () => {
+    const nonMembers = await listRegistrations({ membership: "NON_MEMBER", pageSize: 200 });
+    expect(nonMembers.total).toBeGreaterThan(0);
+    expect(nonMembers.rows.every((r) => /^non[\s_-]*member$/i.test(String(r.departmentUnit ?? "")))).toBe(true);
+
+    const members = await listRegistrations({ membership: "MEMBER", pageSize: 50 });
+    expect(members.total).toBeGreaterThan(0);
+    expect(members.rows.every((r) => !/^non[\s_-]*member$/i.test(String(r.departmentUnit ?? "")))).toBe(true);
+
+    const category = await listRegistrations({ category: "Youth", pageSize: 20 });
+    expect(category.total).toBeGreaterThan(0);
+    expect(category.rows.every((r) => r.churchStatusRaw === "Youth")).toBe(true);
+  });
+
   it("sorts by registrationCode descending", async () => {
     const result = await listRegistrations({ sort: "registrationCode", order: "desc", pageSize: 20 });
     const codes = result.rows.map((r) => String(r.registrationCode ?? ""));

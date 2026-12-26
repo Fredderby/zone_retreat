@@ -7,8 +7,17 @@ import { listParamsSchema } from "@/lib/validation/registration";
 export async function GET(request: Request) {
   try {
     await requirePermission("registrations:read"); // exports of registration data are allowed only for authorised roles; stricter export permission can wrap this
-    const params = listParamsSchema.parse(Object.fromEntries(new URL(request.url).searchParams));
+    const url = new URL(request.url);
+    const params = listParamsSchema.parse(Object.fromEntries(url.searchParams));
     const rows = await listRegistrationsForExport(params);
+
+    if (url.searchParams.get("format") === "json") {
+      return NextResponse.json(
+        { rows, total: rows.length, generatedAt: new Date().toISOString() },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
     const sheet = XLSX.utils.json_to_sheet(rows);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, sheet, "Registrations");

@@ -350,3 +350,37 @@ canvas { max-width: 100%; }
   .report-sheet:last-child { break-after: auto; page-break-after: auto; }
   .executive-table-wrap { overflow: visible !important; }
 }
+
+/* Members Info premium PDF export */
+.registration-print-doc { display: none; }
+.registration-print-doc, .registration-print-doc * { box-sizing: border-box; }
+.registration-sheet {
+  width: 297mm;
+  height: 209.6mm;
+  padding: 8mm 9mm 7mm;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #ffffff;
+}
+.registration-print-table th { height: 24px; }
+.registration-print-table td { height: 24px; }
+.registration-print-table { font-variant-numeric: tabular-nums; }
+
+@media print {
+  .registration-screen { display: none !important; }
+  .registration-print-doc {
+    display: block !important;
+    position: static !important;
+    width: 297mm !important;
+    background: #ffffff !important;
+  }
+  .registration-print-doc * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  .registration-sheet {
+    break-after: page;
+    page-break-after: always;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .registration-sheet:last-child { break-after: auto; page-break-after: auto; }
+}

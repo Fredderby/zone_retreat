@@ -11,7 +11,7 @@ async function login(page: Page) {
 
 test.beforeAll(() => { execSync(`npm run seed:admin -- --email ${admin.email} --password "${admin.password}" --name Registration`, { stdio: "pipe" }); });
 
-test("search/filter/sort/paginate, all 25 details, validated edit, and Excel export", async ({ page }) => {
+test("search/filter/sort/paginate, all 25 details, validated edit, and filter queries", async ({ page }) => {
   await login(page); await page.goto("/registrations"); await expect(page.locator("main").getByRole("heading", { name: "Registrations", exact: true })).toBeVisible();
 
   await page.getByPlaceholder(/Search name, contact number or email/i).fill("MIRACLE ADU ADJEI");
@@ -51,9 +51,11 @@ test("registration table supports shared contact search, six filters, sorting, p
   await expect(page.getByRole("link", { name: "Maxwell Eyram Aseda Gaewu" }).first()).toBeVisible();
 
   // URL params preserve filters while server query re-runs.
-  await page.goto("/registrations?gender=MALE&ageGroup=41-60%20years&region=&district=&assembly=&churchStatus=&verified=all&sort=registrationCode&order=desc&page=1&pageSize=10");
-  await expect(page).toHaveURL(/gender=MALE/); await expect(page).toHaveURL(/sort=registrationCode/);
-  const downloadPromise = page.waitForEvent("download"); await page.getByRole("link", { name: "Export filtered to Excel" }).click(); const download = await downloadPromise; expect(download.suggestedFilename()).toMatch(/\.xlsx$/);
+  await page.goto("/registrations?category=Youth&membership=MEMBER&region=&district=&assembly=&churchStatus=&verified=all&sort=registrationCode&order=desc&page=1&pageSize=10");
+  await expect(page).toHaveURL(/category=Youth/); await expect(page).toHaveURL(/membership=MEMBER/); await expect(page).toHaveURL(/sort=registrationCode/);
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.getByRole("button", { name: /Export filtered registrations to PDF/ }).first().click();
+  await expect(page.locator(".registration-print-doc")).toBeAttached();
 
   // API-level validation checks full name is never erased.
   const list = await page.request.get("/api/registrations?q=MIRACLE&pageSize=5"); const body = await list.json(); const id = body.rows[0]?.id;

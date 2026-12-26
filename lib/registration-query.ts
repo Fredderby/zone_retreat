@@ -2,6 +2,7 @@ import type { Prisma, Registration } from "@/generated/prisma/client";
 import { logAudit } from "./audit";
 import { prisma } from "./db";
 import { buildRegistration } from "./import/commit";
+import { isNonMemberRole } from "./membership";
 import { toProperName } from "./names";
 import type { FieldKey } from "./normalize";
 import type { ListParams, RegistrationEditInput } from "./validation/registration";
@@ -25,7 +26,7 @@ function serializeRegistration(reg: Registration): RegistrationRow {
   return output;
 }
 
-export function registrationWhere(params: ListParams): Prisma.RegistrationWhereInput {
+export function registrationWhere(params: ListParams, nonMemberRoles: string[] = []): Prisma.RegistrationWhereInput {
   const where: Prisma.RegistrationWhereInput = {};
   if (params.q?.trim()) {
     const q = params.q.trim();
@@ -48,9 +49,30 @@ export function registrationWhere(params: ListParams): Prisma.RegistrationWhereI
   if (params.assembly) where.normalizedLocalAssembly = normalizedCategory(params.assembly) ?? undefined;
   if (params.churchStatus) where.churchStatus = params.churchStatus as Prisma.RegistrationWhereInput["churchStatus"];
   if (params.category) where.churchStatusRaw = { equals: params.category };
+  if (params.membership === "NON_MEMBER") {
+    where.departmentUnit = { in: nonMemberRoles };
+  } else if (params.membership === "MEMBER" && nonMemberRoles.length > 0) {
+    where.AND = [{ OR: [{ departmentUnit: null }, { departmentUnit: { notIn: nonMemberRoles } }] }];
+  }
   if (params.verified === "verified") where.verificationStatus = "VERIFIED";
   if (params.verified === "unverified") where.verificationStatus = "UNVERIFIED";
   return where;
+}
+
+async function nonMemberRoleValues(): Promise<string[]> {
+  const rows = await prisma.registration.findMany({
+    where: { departmentUnit: { not: null } },
+    select: { departmentUnit: true },
+    distinct: ["departmentUnit"],
+  });
+  return rows
+    .map((row) => row.departmentUnit)
+    .filter((value): value is string => Boolean(value) && isNonMemberRole(value));
+}
+
+async function resolvedRegistrationWhere(params: ListParams): Promise<Prisma.RegistrationWhereInput> {
+  if (!params.membership) return registrationWhere(params);
+  return registrationWhere(params, await nonMemberRoleValues());
 }
 
 const sortColumns: Record<string, string> = {
@@ -77,7 +99,7 @@ const sortColumns: Record<string, string> = {
 export async function listRegistrations(params: ListParams): Promise<PaginatedRegistrations> {
   const page = params.page ?? 1;
   const pageSize = params.pageSize ?? 20;
-  const where = registrationWhere(params);
+  const where = await resolvedRegistrationWhere(params);
   const sort = sortColumns[params.sort ?? "createdAt"] ?? "createdAt";
   const order = params.order ?? "desc";
 
@@ -89,9 +111,12 @@ export async function listRegistrations(params: ListParams): Promise<PaginatedRe
 }
 
 export async function listRegistrationsForExport(params: ListParams): Promise<RegistrationRow[]> {
+  const where = await resolvedRegistrationWhere(params);
+  const sort = sortColumns[params.sort ?? "createdAt"] ?? "createdAt";
+  const order = params.order ?? "desc";
   const registrations = await prisma.registration.findMany({
-    where: registrationWhere(params),
-    orderBy: { createdAt: "desc" },
+    where,
+    orderBy: { [sort]: order },
     take: 50_000,
   });
   return registrations.map(serializeRegistration);
