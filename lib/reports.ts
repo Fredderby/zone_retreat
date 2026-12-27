@@ -61,6 +61,21 @@ export function computeDayVerification(rows: { gender: string | null; verifiedAt
   return result;
 }
 
+export type DailyNonMemberCount = { date: string; total: number };
+
+/** Daily verified non-member counts using the shared explicit Non-Member role rule. */
+export function computeDailyNonMembers(rows: { departmentUnit?: string | null; verifiedAt: Date | string | null }[]): DailyNonMemberCount[] {
+  const byDate = new Map<string, number>();
+  for (const row of rows) {
+    const day = dateKey(row.verifiedAt);
+    if (!day) continue;
+    byDate.set(day, (byDate.get(day) ?? 0) + (isNonMemberRole(row.departmentUnit) ? 1 : 0));
+  }
+  return [...byDate.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, total]) => ({ date, total }));
+}
+
 export type HeatmapCell = { total: number; male: number; female: number; other: number };
 export type VerificationHeatmapRow = { name: string; total: number; male: number; female: number; cells: Record<string, HeatmapCell> };
 export type VerificationHeatmap = { days: string[]; dayTotals: Record<string, HeatmapCell>; totals: HeatmapCell; groups: VerificationHeatmapRow[]; maxCell: number };

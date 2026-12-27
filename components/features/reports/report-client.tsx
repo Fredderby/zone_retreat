@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Cell, Label, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BadgeCheck, BarChart3, CalendarCheck, CalendarDays, Clock3, Download, FileText, Flame, LayoutGrid, LoaderCircle, ShieldCheck, TrendingDown, TrendingUp, User, UserCheck, Users } from "lucide-react";
 import { HEADCOUNT_CATEGORIES, type HeadcountCategory } from "@/lib/headcount-data";
-import type { AgeGroupStat, AltarCallBreakdown, DailyHighestHeadcount, DayVerification, HeadcountDay, HeadcountRange, HeadcountRanges, HeatmapCell, MembershipBreakdown, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
+import type { AgeGroupStat, AltarCallBreakdown, DailyHighestHeadcount, DailyNonMemberCount, DayVerification, HeadcountDay, HeadcountRange, HeadcountRanges, HeatmapCell, MembershipBreakdown, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
 import { REPORT_CATEGORIES } from "@/lib/reports";
 import { ReportPrintDocument } from "@/components/features/reports/report-print-document";
 
@@ -22,6 +22,7 @@ type ReportData = {
   headcountDay: HeadcountDay;
   headcountRanges: HeadcountRanges;
   dailyHighestHeadcount: DailyHighestHeadcount[];
+  dailyNonMembers: DailyNonMemberCount[];
   altarCall: AltarCallBreakdown;
   membership: MembershipBreakdown;
   ageGroups: AgeGroupStat[];
@@ -171,6 +172,20 @@ function DailyVerifiedTooltip({ active, payload }: { active?: boolean; payload?:
         <span className="inline-flex items-center gap-1 text-sky-700"><span className="h-2 w-2 rounded-full bg-sky-500" aria-hidden="true" />Male {row.male}</span>
         <span className="inline-flex items-center gap-1 text-rose-600"><span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />Female {row.female}</span>
       </div>
+    </div>
+  );
+}
+
+type DailyNonMemberRow = { date: string; name: string; total: number };
+
+function DailyNonMemberTooltip({ active, payload }: { active?: boolean; payload?: { payload?: DailyNonMemberRow }[] }) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
+  return (
+    <div className="rounded-2xl border border-[var(--border)] bg-white/95 px-4 py-3 shadow-[0_24px_50px_-24px_rgba(15,23,42,.4)] backdrop-blur">
+      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{formatLongDate(row.date)}</p>
+      <p className="mt-1 text-xl font-black tabular-nums text-slate-950">{row.total.toLocaleString()} <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">non-members</span></p>
     </div>
   );
 }
@@ -334,6 +349,9 @@ export function ReportClient() {
   }));
   const hasDailyHeadcount = dailyHeadcountData.some((day) => day.total > 0);
   const peakHeadcount = dailyHeadcountData.reduce<DailyHeadcountChartRow | null>((best, day) => (!best || day.total > best.total ? day : best), null);
+  const dailyNonMemberData: DailyNonMemberRow[] = (report?.dailyNonMembers ?? []).map((day) => ({ date: day.date, name: formatShortDate(day.date), total: day.total }));
+  const dailyNonMemberTotal = dailyNonMemberData.reduce((sum, row) => sum + row.total, 0);
+  const dailyNonMemberPeak = dailyNonMemberData.reduce<DailyNonMemberRow | null>((best, row) => (!best || row.total > best.total ? row : best), null);
   const headcountRanges: HeadcountRanges = report?.headcountRanges ?? { ADULT: null, YOUTH: null, CHILDREN: null, CAMPUS: null };
   const headcountData: MinMaxHeadcountRow[] = REPORT_CATEGORIES.map((key) => {
     const range: HeadcountRange = headcountRanges[key];
@@ -454,8 +472,8 @@ export function ReportClient() {
           </section>
 
           <section aria-labelledby="report-daily-heading" className="space-y-3">
-            <SectionHeading id="report-daily-heading" icon={BarChart3} title="Daily performance" hint="Daily verification totals, highest headcount and category min/max ranges" />
-            <div className="report-daily-grid grid gap-4 xl:grid-cols-2">
+            <SectionHeading id="report-daily-heading" icon={BarChart3} title="Daily performance" hint="Daily verification totals, non-members, highest headcount and category min/max ranges" />
+            <div className="report-daily-grid grid gap-4 xl:grid-cols-3">
               <ReportCard id="report-daily-verified-heading" icon={CalendarCheck} title="Verified attendees by day" subtitle="Total verified attendance recorded each day." badge={dailyVerifiedTotal > 0 ? <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700">Peak {dailyVerifiedPeak?.total.toLocaleString() ?? 0} · {dailyVerifiedPeak ? formatShortDate(dailyVerifiedPeak.date) : "—"}</span> : undefined}>
                 {dailyVerifiedTotal === 0 ? (
                   <EmptyPanel message="No verifications recorded yet. Daily verified totals will appear here as attendees are verified." />
@@ -520,11 +538,49 @@ export function ReportClient() {
               </ReportCard>
 
               <ReportCard
+                id="report-nonmembers-daily-heading"
+                icon={Users}
+                title="Daily number of non-members"
+                subtitle="Verified attendees with an explicit Non-member role, grouped by verification day."
+                badge={dailyNonMemberTotal > 0 ? <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-[10px] font-bold text-indigo-700">Total {dailyNonMemberTotal.toLocaleString()}</span> : undefined}
+              >
+                {dailyNonMemberTotal === 0 ? (
+                  <EmptyPanel message="No verified non-members recorded yet. Daily non-member counts will appear here as they are verified." />
+                ) : (
+                  <>
+                    <div className="report-chart h-72 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={dailyNonMemberData} margin={{ top: 28, right: 10, left: -4, bottom: 4 }}>
+                          <defs>
+                            <linearGradient id="reportNonMemberBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#818cf8" stopOpacity={0.95} /><stop offset="100%" stopColor="#4f46e5" stopOpacity={0.55} /></linearGradient>
+                            <linearGradient id="reportNonMemberPeak" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#4f46e5" /><stop offset="100%" stopColor="#312e81" /></linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                          <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit", fontWeight: 600 }} tickLine={false} axisLine={false} tickMargin={10} />
+                          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b", fontFamily: "inherit" }} tickLine={false} axisLine={false} width={34} />
+                          <Tooltip content={<DailyNonMemberTooltip />} cursor={{ fill: "rgba(79,70,229,0.06)", radius: 12 }} />
+                          <Bar dataKey="total" radius={[10, 10, 4, 4]} maxBarSize={54} isAnimationActive={false}>
+                            {dailyNonMemberData.map((entry) => <Cell key={entry.date} fill={dailyNonMemberPeak && entry.date === dailyNonMemberPeak.date ? "url(#reportNonMemberPeak)" : "url(#reportNonMemberBar)"} />)}
+                            <LabelList dataKey="total" position="top" offset={8} fill="#4338ca" fontSize={12} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-slate-50/70 px-3.5 py-2.5 text-[10px] font-semibold text-slate-500">
+                      <span>Peak day <strong className="text-slate-900">{dailyNonMemberPeak ? formatShortDate(dailyNonMemberPeak.date) : "—"}</strong> ({dailyNonMemberPeak?.total.toLocaleString() ?? 0})</span>
+                      <span>Recorded days <strong className="text-slate-900">{dailyNonMemberData.length}</strong></span>
+                    </div>
+                    <p className="mt-2 text-[10px] leading-relaxed text-slate-400">Counts use the defined membership rule: every role except an explicit Non-member counts as a Member.</p>
+                  </>
+                )}
+              </ReportCard>
+
+              <ReportCard
                 id="report-minmax-heading"
                 icon={TrendingUp}
                 title="Min & max daily headcount by category"
                 subtitle="Each category's highest message per day, compared across recorded days."
-                className="report-minmax-card xl:col-span-2"
+                className="report-minmax-card xl:col-span-3"
                 badge={<div className="flex items-center gap-2 text-[10px] font-bold"><span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-sky-700"><TrendingDown className="h-3 w-3" aria-hidden="true" />Min</span><span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-blue-700"><TrendingUp className="h-3 w-3" aria-hidden="true" />Max</span></div>}
               >
                 {!hasHeadcount ? (

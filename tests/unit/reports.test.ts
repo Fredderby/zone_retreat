@@ -3,6 +3,7 @@ import {
   computeAgeGroupBreakdown,
   computeAltarCallBreakdown,
   computeDailyHighestHeadcount,
+  computeDailyNonMembers,
   computeDayHeadcount,
   computeDayVerification,
   computeHeadcountRanges,
@@ -163,6 +164,24 @@ describe("headcount ranges", () => {
     const categoryMaxTotal = REPORT_CATEGORIES.reduce((sum, key) => sum + (ranges[key]?.max ?? 0), 0);
     const dailyHighest = computeDailyHighestHeadcount(entries)[0]?.total;
     expect(categoryMaxTotal).toBe(dailyHighest);
+  });
+});
+
+describe("daily non-member verification counts", () => {
+  it("counts explicit non-member variants per verification day and keeps zero days", () => {
+    const days = computeDailyNonMembers([
+      { departmentUnit: "Non-Member", verifiedAt: "2026-12-24T09:00:00.000Z" },
+      { departmentUnit: "Non - Member", verifiedAt: "2026-12-24T10:00:00.000Z" },
+      { departmentUnit: "Member", verifiedAt: "2026-12-24T11:00:00.000Z" },
+      { departmentUnit: "Choristor", verifiedAt: "2026-12-25T09:00:00.000Z" },
+      { departmentUnit: "non_member", verifiedAt: "2026-12-26T09:00:00.000Z" },
+      { departmentUnit: "Non-Member", verifiedAt: null },
+    ]);
+    expect(days).toEqual([
+      { date: "2026-12-24", total: 2 },
+      { date: "2026-12-25", total: 0 },
+      { date: "2026-12-26", total: 1 },
+    ]);
   });
 });
 

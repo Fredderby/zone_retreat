@@ -7,6 +7,7 @@ import type {
   AgeGroupStat,
   AltarCallBreakdown,
   DailyHighestHeadcount,
+  DailyNonMemberCount,
   DayVerification,
   HeadcountDay,
   HeadcountRange,
@@ -27,6 +28,7 @@ export type ReportPrintData = {
   headcountDay: HeadcountDay;
   headcountRanges: HeadcountRanges;
   dailyHighestHeadcount: DailyHighestHeadcount[];
+  dailyNonMembers: DailyNonMemberCount[];
   altarCall: AltarCallBreakdown;
   membership: MembershipBreakdown;
   ageGroups: AgeGroupStat[];
@@ -150,7 +152,7 @@ function HeatTile({ cell, max }: { cell: HeatmapCell; max: number }) {
 }
 
 export function ReportPrintDocument({ report, date }: { report: ReportPrintData; date: string }) {
-  const { verified, dayVerified, heatmap, headcountDay, headcountRanges, altarCall, membership, ageGroups, registeredTotal, dailyHighestHeadcount } = report;
+  const { verified, dayVerified, heatmap, headcountDay, headcountRanges, altarCall, membership, ageGroups, registeredTotal, dailyHighestHeadcount, dailyNonMembers } = report;
   const verifiedPct = share(verified.total, registeredTotal);
   const dailyVerified = heatmap.days.map((day) => {
     const cell = heatmap.dayTotals[day] ?? EMPTY_CELL;
@@ -164,6 +166,10 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
   }));
   const hasDailyHeadcount = dailyHeadcount.some((day) => day.total > 0);
   const peakHeadcount = dailyHeadcount.reduce<typeof dailyHeadcount[number] | null>((best, day) => (!best || day.total > best.total ? day : best), null);
+  const nonMemberDaily = dailyNonMembers.map((day) => ({ date: day.date, name: formatShortDate(day.date), total: day.total }));
+  const nonMemberDailyTotal = nonMemberDaily.reduce((sum, day) => sum + day.total, 0);
+  const nonMemberDailyPeak = nonMemberDaily.reduce<typeof nonMemberDaily[number] | null>((best, day) => (!best || day.total > best.total ? day : best), null);
+  const hasNonMemberDaily = nonMemberDailyTotal > 0;
   const headcountData = CATEGORY_ORDER.map((key) => {
     const range: HeadcountRange = headcountRanges[key];
     return { name: CATEGORY_LABEL[key], min: range?.min ?? 0, max: range?.max ?? 0, minDate: range?.minDate ?? "", maxDate: range?.maxDate ?? "", hasData: Boolean(range) };
@@ -368,34 +374,62 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
       {/* PAGE 2 */}
       <section className="report-sheet">
         <RunningHeader date={date} generatedAt={report.generatedAt} page={2} />
-        <PrintSectionTitle title="Attendance depth" subtitle="Category min/max headcount ranges and daily group verification matrix" />
-        <PrintCard className="flex flex-col p-3.5">
-          <div className="flex items-start justify-between gap-2">
-            <div><h3 className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-800">Min &amp; max daily headcount by category</h3><p className="mt-0.5 text-[8.5px] text-slate-500">Each category&apos;s highest message per day, compared across recorded days.</p></div>
-            <div className="flex items-center gap-1.5 text-[8px] font-bold"><span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-700"><TrendingDown className="h-2.5 w-2.5" aria-hidden="true" />Min</span><span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-blue-700"><TrendingUp className="h-2.5 w-2.5" aria-hidden="true" />Max</span></div>
-          </div>
-          {!hasHeadcount ? <div className="mt-2"><EmptyBlock message="No headcount entries recorded yet." /></div> : (
-            <div className="mt-2 h-[200px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={headcountData} margin={{ top: 20, right: 8, left: -8, bottom: 0 }} barGap={5}>
-                  <defs>
-                    <linearGradient id="pdfMinBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-3)" stopOpacity={0.85} /><stop offset="100%" stopColor="var(--secondary)" stopOpacity={0.35} /></linearGradient>
-                    <linearGradient id="pdfMaxBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--primary)" /><stop offset="100%" stopColor="var(--secondary)" /></linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 10, fill: "#64748b", fontWeight: 600 }} tickLine={false} axisLine={false} tickMargin={6} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 9, fill: "#64748b" }} tickLine={false} axisLine={false} width={34} />
-                  <Bar dataKey="min" fill="url(#pdfMinBar)" radius={[7, 7, 2, 2]} maxBarSize={40} isAnimationActive={false}>
-                    <LabelList dataKey="min" position="top" offset={5} fill="#64748b" fontSize={9} fontWeight={700} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
-                  </Bar>
-                  <Bar dataKey="max" fill="url(#pdfMaxBar)" radius={[7, 7, 2, 2]} maxBarSize={40} isAnimationActive={false}>
-                    <LabelList dataKey="max" position="top" offset={5} fill="#0b1f3a" fontSize={9} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+        <PrintSectionTitle title="Attendance depth" subtitle="Category min/max headcount, daily non-members and daily group verification matrix" />
+        <div className="grid grid-cols-2 gap-3">
+          <PrintCard className="flex flex-col p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div><h3 className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-800">Min &amp; max daily headcount by category</h3><p className="mt-0.5 text-[8.5px] text-slate-500">Each category&apos;s highest message per day, compared across recorded days.</p></div>
+              <div className="flex shrink-0 items-center gap-1.5 text-[8px] font-bold"><span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-700"><TrendingDown className="h-2.5 w-2.5" aria-hidden="true" />Min</span><span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-blue-700"><TrendingUp className="h-2.5 w-2.5" aria-hidden="true" />Max</span></div>
             </div>
-          )}
-        </PrintCard>
+            {!hasHeadcount ? <div className="mt-2 flex flex-1 items-center"><EmptyBlock message="No headcount entries recorded yet." /></div> : (
+              <div className="mt-2 h-[190px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={headcountData} margin={{ top: 20, right: 6, left: -10, bottom: 0 }} barGap={4}>
+                    <defs>
+                      <linearGradient id="pdfMinBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-3)" stopOpacity={0.85} /><stop offset="100%" stopColor="var(--secondary)" stopOpacity={0.35} /></linearGradient>
+                      <linearGradient id="pdfMaxBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--primary)" /><stop offset="100%" stopColor="var(--secondary)" /></linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fontSize: 9, fill: "#64748b", fontWeight: 600 }} tickLine={false} axisLine={false} tickMargin={6} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 8.5, fill: "#64748b" }} tickLine={false} axisLine={false} width={32} />
+                    <Bar dataKey="min" fill="url(#pdfMinBar)" radius={[6, 6, 2, 2]} maxBarSize={32} isAnimationActive={false}>
+                      <LabelList dataKey="min" position="top" offset={4} fill="#64748b" fontSize={8} fontWeight={700} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
+                    </Bar>
+                    <Bar dataKey="max" fill="url(#pdfMaxBar)" radius={[6, 6, 2, 2]} maxBarSize={32} isAnimationActive={false}>
+                      <LabelList dataKey="max" position="top" offset={4} fill="#0b1f3a" fontSize={8} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </PrintCard>
+
+          <PrintCard className="flex flex-col p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div><h3 className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-800">Daily number of non-members</h3><p className="mt-0.5 text-[8.5px] text-slate-500">Verified attendees with an explicit Non-member role, by verification day.</p></div>
+              {hasNonMemberDaily && <span className="shrink-0 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[8px] font-bold text-indigo-700">Total {nonMemberDailyTotal.toLocaleString()}</span>}
+            </div>
+            {!hasNonMemberDaily ? <div className="mt-2 flex flex-1 items-center"><EmptyBlock message="No verified non-members recorded yet." /></div> : (
+              <div className="mt-2 h-[190px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={nonMemberDaily} margin={{ top: 20, right: 6, left: -10, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="pdfNonMemberBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#818cf8" stopOpacity={0.95} /><stop offset="100%" stopColor="#4f46e5" stopOpacity={0.55} /></linearGradient>
+                      <linearGradient id="pdfNonMemberPeak" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#4f46e5" /><stop offset="100%" stopColor="#312e81" /></linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fontSize: 9, fill: "#64748b", fontWeight: 600 }} tickLine={false} axisLine={false} tickMargin={6} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 8.5, fill: "#64748b" }} tickLine={false} axisLine={false} width={32} />
+                    <Bar dataKey="total" radius={[6, 6, 2, 2]} maxBarSize={32} isAnimationActive={false}>
+                      {nonMemberDaily.map((entry) => <Cell key={entry.date} fill={nonMemberDailyPeak && entry.date === nonMemberDailyPeak.date ? "url(#pdfNonMemberPeak)" : "url(#pdfNonMemberBar)"} />)}
+                      <LabelList dataKey="total" position="top" offset={4} fill="#4338ca" fontSize={8} fontWeight={800} formatter={(value: unknown) => Number(value) > 0 ? Number(value).toLocaleString() : ""} />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </PrintCard>
+        </div>
 
         <PrintCard className="mt-3 flex min-h-0 flex-1 flex-col p-3.5">
           <div className="flex items-start justify-between gap-3">
