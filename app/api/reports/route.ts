@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { ForbiddenError, requirePermission } from "@/lib/rbac";
 import {
+  buildGroupCategoryBreakdown,
   buildVerificationHeatmap,
   computeAgeGroupBreakdown,
   computeBaptismBreakdown,
@@ -50,6 +51,7 @@ export async function GET(request: Request) {
       verified: computeVerifiedSummary(rows),
       dayVerified: computeDayVerification(rows, date),
       heatmap: buildVerificationHeatmap(rows),
+      groupCategory: buildGroupCategoryBreakdown(rows),
       headcountRanges: computeHeadcountRanges(headcountEntries),
       headcountDay: computeDayHeadcount(headcountEntries, date),
       dailyHighestHeadcount: computeDailyHighestHeadcount(headcountEntries),

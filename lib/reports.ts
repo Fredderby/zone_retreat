@@ -133,6 +133,64 @@ export function buildVerificationHeatmap(rows: { group: string | null; verifiedA
   return { days, dayTotals, totals, groups, maxCell };
 }
 
+export type GroupCategoryCell = { total: number; male: number; female: number; other: number };
+export type GroupCategoryRow = GroupCategoryCell & { name: string; byCategory: Record<HeadcountCategory, GroupCategoryCell> };
+export type GroupCategoryBreakdown = {
+  groups: GroupCategoryRow[];
+  totals: GroupCategoryCell;
+  byCategory: Record<HeadcountCategory, GroupCategoryCell>;
+  uncategorized: number;
+  maxCell: number;
+};
+
+function emptyGroupCategoryCell(): GroupCategoryCell { return { total: 0, male: 0, female: 0, other: 0 }; }
+function addGroupCategoryCell(target: GroupCategoryCell, gender?: string | null): void {
+  target.total += 1;
+  const normalized = (gender ?? "").trim().toUpperCase();
+  if (normalized === "MALE") target.male += 1;
+  else if (normalized === "FEMALE") target.female += 1;
+  else target.other += 1;
+}
+
+/** Verified gender breakdown by group and category for the executive matrix. */
+export function buildGroupCategoryBreakdown(rows: { group?: string | null; category?: string | null; gender?: string | null }[]): GroupCategoryBreakdown {
+  const map = new Map<string, { name: string; cells: Record<HeadcountCategory, GroupCategoryCell>; total: GroupCategoryCell }>();
+  const totals = emptyGroupCategoryCell();
+  const byCategory: Record<HeadcountCategory, GroupCategoryCell> = {
+    ADULT: emptyGroupCategoryCell(), YOUTH: emptyGroupCategoryCell(), CHILDREN: emptyGroupCategoryCell(), CAMPUS: emptyGroupCategoryCell(),
+  };
+  let uncategorized = 0;
+  let maxCell = 0;
+
+  for (const row of rows) {
+    const rawName = (row.group ?? "").trim() || "Not specified";
+    const key = rawName.toLowerCase().replace(/\s+/g, " ");
+    let entry = map.get(key);
+    if (!entry) {
+      entry = { name: rawName, total: emptyGroupCategoryCell(), cells: {
+        ADULT: emptyGroupCategoryCell(), YOUTH: emptyGroupCategoryCell(), CHILDREN: emptyGroupCategoryCell(), CAMPUS: emptyGroupCategoryCell(),
+      } };
+      map.set(key, entry);
+    }
+    addGroupCategoryCell(entry.total, row.gender);
+    addGroupCategoryCell(totals, row.gender);
+    const category = normalizeReportCategory(row.category);
+    if (category) {
+      addGroupCategoryCell(entry.cells[category], row.gender);
+      addGroupCategoryCell(byCategory[category], row.gender);
+      maxCell = Math.max(maxCell, entry.cells[category].total);
+    } else {
+      uncategorized += 1;
+    }
+  }
+
+  const groups: GroupCategoryRow[] = [...map.values()]
+    .map((entry) => ({ name: entry.name, ...entry.total, byCategory: entry.cells }))
+    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+
+  return { groups, totals, byCategory, uncategorized, maxCell };
+}
+
 export type HeadcountEntryLike = {
   id?: string;
   category: HeadcountCategory | string;

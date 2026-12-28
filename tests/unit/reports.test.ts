@@ -10,6 +10,7 @@ import {
   computeMembershipBreakdown,
   computeVerifiedSummary,
   selectDailyHeadcountEntries,
+  buildGroupCategoryBreakdown,
   buildVerificationHeatmap,
   REPORT_CATEGORIES,
 } from "../../lib/reports";
@@ -69,6 +70,27 @@ describe("verification heatmap", () => {
     expect(heatmap.groups[0]).toMatchObject({ total: 2, male: 1, female: 1, cells: { "2026-12-25": { total: 2, male: 1, female: 1, other: 0 }, "2026-12-26": empty } });
     expect(heatmap.groups[1]).toMatchObject({ total: 1, male: 1, female: 0, cells: { "2026-12-25": empty, "2026-12-26": { total: 1, male: 1, female: 0, other: 0 } } });
     expect(heatmap.maxCell).toBe(2);
+  });
+});
+
+describe("group category breakdown", () => {
+  it("organises verified gender totals by group and category", () => {
+    const result = buildGroupCategoryBreakdown([
+      { group: "Anyaa", category: "Adult", gender: "MALE" },
+      { group: "Anyaa", category: "Adult", gender: "FEMALE" },
+      { group: "Anyaa", category: "Youth", gender: "FEMALE" },
+      { group: "Anyaa", category: "YPF", gender: "MALE" },
+      { group: "Ablekuma", category: "Children", gender: "MALE" },
+      { group: null, category: "Campus", gender: null },
+    ]);
+    expect(result.groups.map((g) => g.name)).toEqual(["Anyaa", "Ablekuma", "Not specified"]);
+    expect(result.groups[0]).toMatchObject({ total: 4, male: 2, female: 2 });
+    expect(result.groups[0]?.byCategory.ADULT).toEqual({ total: 2, male: 1, female: 1, other: 0 });
+    expect(result.groups[0]?.byCategory.YOUTH).toEqual({ total: 1, male: 0, female: 1, other: 0 });
+    expect(result.totals).toEqual({ total: 6, male: 3, female: 2, other: 1 });
+    expect(result.byCategory.CAMPUS).toEqual({ total: 1, male: 0, female: 0, other: 1 });
+    expect(result.uncategorized).toBe(1);
+    expect(result.maxCell).toBe(2);
   });
 });
 

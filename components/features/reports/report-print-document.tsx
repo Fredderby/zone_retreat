@@ -10,6 +10,8 @@ import type {
   DailyHighestHeadcount,
   DailyNonMemberCount,
   DayVerification,
+  GroupCategoryBreakdown,
+  GroupCategoryCell,
   HeadcountDay,
   HeadcountRange,
   HeadcountRanges,
@@ -26,6 +28,7 @@ export type ReportPrintData = {
   verified: VerifiedSummary;
   dayVerified: DayVerification;
   heatmap: VerificationHeatmap;
+  groupCategory: GroupCategoryBreakdown;
   headcountDay: HeadcountDay;
   headcountRanges: HeadcountRanges;
   dailyHighestHeadcount: DailyHighestHeadcount[];
@@ -37,6 +40,7 @@ export type ReportPrintData = {
 };
 
 const EMPTY_CELL: HeatmapCell = { total: 0, male: 0, female: 0, other: 0 };
+const TOTAL_PAGES = 4;
 const CATEGORY_ORDER = ["ADULT", "YOUTH", "CHILDREN", "CAMPUS"] as const;
 const CATEGORY_LABEL: Record<(typeof CATEGORY_ORDER)[number], string> = { ADULT: "Adult", YOUTH: "Youth", CHILDREN: "Children", CAMPUS: "Campus" };
 
@@ -119,7 +123,7 @@ function RunningHeader({ date, generatedAt, page }: { date: string; generatedAt:
           <p className="text-[8px] font-medium text-slate-400">Report day: {formatLongDate(date)} · Generated {formatGenerated(generatedAt)}</p>
         </div>
       </div>
-      <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[8.5px] font-bold uppercase tracking-[0.1em] text-sky-700">Page {page} of 3</span>
+      <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[8.5px] font-bold uppercase tracking-[0.1em] text-sky-700">Page {page} of {TOTAL_PAGES}</span>
     </div>
   );
 }
@@ -128,7 +132,7 @@ function SheetFooter({ page }: { page: number }) {
   return (
     <div className="mt-auto flex items-center justify-between border-t border-slate-200 pt-2 text-[8px] font-medium text-slate-400">
       <span>Deeper Life Bible Church · December 2026 Retreat · Confidential — for internal leadership review</span>
-      <span>Page {page} of 3</span>
+      <span>Page {page} of {TOTAL_PAGES}</span>
     </div>
   );
 }
@@ -153,8 +157,32 @@ function HeatTile({ cell, max }: { cell: HeatmapCell; max: number }) {
   );
 }
 
+function GroupCategoryTile({ cell, max }: { cell: GroupCategoryCell; max: number }) {
+  const count = cell.total;
+  const dark = count > 0 && max > 0 && count / max > 0.5;
+  const genderTotal = Math.max(1, cell.male + cell.female + cell.other);
+  return (
+    <div className="flex h-full min-h-[46px] w-full flex-col items-center justify-center rounded-[9px] px-1 py-1 text-center" style={heatCellStyle(count, max)}>
+      {count ? (
+        <>
+          <span className={`text-[14px] font-black leading-none tabular-nums ${dark ? "text-white" : "text-[#0b1f3a]"}`}>{count.toLocaleString()}</span>
+          <span className={`mt-0.5 flex items-center gap-1 text-[8px] font-bold tabular-nums ${dark ? "text-white/90" : "text-slate-600"}`}>
+            <span className={dark ? "text-sky-100" : "text-sky-700"}>M{cell.male}</span>
+            <span className={dark ? "text-white/35" : "text-slate-300"}>/</span>
+            <span className={dark ? "text-rose-100" : "text-rose-600"}>F{cell.female}</span>
+          </span>
+          <span className={`mt-1 flex h-[3px] w-full max-w-[38px] overflow-hidden rounded-full ${dark ? "bg-white/25" : "bg-slate-200"}`} aria-hidden="true">
+            {cell.male > 0 && <span className={`h-full ${dark ? "bg-sky-200" : "bg-sky-500"}`} style={{ width: `${(cell.male / genderTotal) * 100}%` }} />}
+            {cell.female > 0 && <span className={`h-full ${dark ? "bg-rose-200" : "bg-rose-500"}`} style={{ width: `${(cell.female / genderTotal) * 100}%` }} />}
+          </span>
+        </>
+      ) : <span className="text-[11px] font-medium text-slate-300">·</span>}
+    </div>
+  );
+}
+
 export function ReportPrintDocument({ report, date }: { report: ReportPrintData; date: string }) {
-  const { verified, dayVerified, heatmap, headcountDay, headcountRanges, altarCall, baptism, membership, ageGroups, registeredTotal, dailyHighestHeadcount, dailyNonMembers } = report;
+  const { verified, dayVerified, heatmap, groupCategory, headcountDay, headcountRanges, altarCall, baptism, membership, ageGroups, registeredTotal, dailyHighestHeadcount, dailyNonMembers } = report;
   const verifiedPct = share(verified.total, registeredTotal);
   const dailyVerified = heatmap.days.map((day) => {
     const cell = heatmap.dayTotals[day] ?? EMPTY_CELL;
@@ -489,6 +517,85 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
       {/* PAGE 3 */}
       <section className="report-sheet">
         <RunningHeader date={date} generatedAt={report.generatedAt} page={3} />
+        <PrintSectionTitle title="Group verification by category" subtitle="Verified attendees for every group across Adult, Youth, Children and Campus with gender splits" />
+        <div className="mb-3 grid grid-cols-4 gap-2">
+          {CATEGORY_ORDER.map((key) => {
+            const cell = groupCategory.byCategory[key];
+            const genderTotal = Math.max(1, cell.male + cell.female + cell.other);
+            return (
+              <PrintCard key={key} className="p-2.5">
+                <div className="flex items-center justify-between gap-1.5"><span className="text-[7.5px] font-black uppercase tracking-[0.12em] text-slate-500">{CATEGORY_LABEL[key]}</span><span className="rounded-full border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[7px] font-bold text-sky-700">{share(cell.total, groupCategory.totals.total)}%</span></div>
+                <p className="mt-1 text-[20px] font-black leading-none tabular-nums tracking-[-0.03em] text-slate-950">{cell.total.toLocaleString()}</p>
+                <p className="mt-1 flex items-center justify-between text-[7.5px] font-bold tabular-nums"><span className="text-sky-700">M {cell.male}</span><span className="text-rose-600">F {cell.female}</span></p>
+                <div className="mt-1.5 flex h-[3px] overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+                  <span className="bg-sky-500" style={{ width: `${(cell.male / genderTotal) * 100}%` }} />
+                  <span className="bg-rose-500" style={{ width: `${(cell.female / genderTotal) * 100}%` }} />
+                </div>
+              </PrintCard>
+            );
+          })}
+        </div>
+
+        <PrintCard className="flex min-h-0 flex-1 flex-col p-3">
+          <div className="mb-2 flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-800">Executive group × category matrix</h3>
+              <p className="mt-0.5 text-[8.5px] text-slate-500">Each cell shows verified total with male and female split; colour intensity reflects relative cell size.</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 text-[8px] font-bold">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/70 px-2 py-0.5 text-blue-700"><span className="h-1.5 w-1.5 rounded-full bg-sky-500" aria-hidden="true" />Male {groupCategory.totals.male}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-100 bg-rose-50/70 px-2 py-0.5 text-rose-600"><span className="h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" />Female {groupCategory.totals.female}</span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">{groupCategory.totals.total.toLocaleString()} verified</span>
+            </div>
+          </div>
+          {groupCategory.groups.length === 0 ? <div className="flex flex-1"><EmptyBlock message="No verified attendees yet." /></div> : (
+            <div className="min-h-0 flex-1">
+              <table className="h-full w-full table-fixed border-separate border-spacing-1" aria-label="Verified group breakdown by category and gender">
+                <colgroup>
+                  <col className="w-[21%]" />
+                  {CATEGORY_ORDER.map((key) => <col key={key} />)}
+                  <col className="w-[14%]" />
+                </colgroup>
+                <thead>
+                  <tr className="bg-[#0b1f3a] text-white">
+                    <th scope="col" className="rounded-lg px-2 py-1.5 text-left text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">Group</th>
+                    {CATEGORY_ORDER.map((key) => <th key={key} scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">{CATEGORY_LABEL[key]}</th>)}
+                    <th scope="col" className="rounded-lg px-1.5 py-1.5 text-right text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {groupCategory.groups.map((group) => (
+                    <tr key={group.name}>
+                      <th scope="row" className="rounded-lg border border-slate-200 bg-gradient-to-r from-white to-slate-50 px-2.5 py-1.5 text-left align-middle">
+                        <span className="block truncate text-[10px] font-bold leading-tight text-slate-900">{group.name}</span>
+                        <span className="mt-0.5 flex gap-2 text-[7.5px] font-bold tabular-nums text-slate-500"><span className="text-sky-700">M {group.male}</span><span className="text-rose-600">F {group.female}</span></span>
+                      </th>
+                      {CATEGORY_ORDER.map((key) => <td key={key} className="p-0 align-middle"><GroupCategoryTile cell={group.byCategory[key]} max={groupCategory.maxCell} /></td>)}
+                      <td className="rounded-lg bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2 py-1.5 text-right align-middle text-white"><span className="block text-[13px] font-black leading-none tabular-nums">{group.total.toLocaleString()}</span><span className="mt-0.5 block text-[7.5px] font-bold tabular-nums text-sky-200">M{group.male} / F{group.female}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td className="rounded-lg bg-gradient-to-r from-[#0b1f3a] to-[#143a67] px-2.5 py-1.5 text-left text-white"><span className="block text-[7.5px] font-bold uppercase tracking-[0.12em] text-sky-200">All groups</span><span className="mt-0.5 flex gap-2 text-[7.5px] font-bold tabular-nums text-white/85"><span className="text-sky-200">M {groupCategory.totals.male}</span><span className="text-rose-200">F {groupCategory.totals.female}</span></span></td>
+                    {CATEGORY_ORDER.map((key) => {
+                      const cell = groupCategory.byCategory[key];
+                      return <td key={key} className="rounded-lg bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-1 py-1.5 text-center text-white"><span className="block text-[13px] font-black leading-none tabular-nums">{cell.total.toLocaleString()}</span><span className="mt-0.5 block text-[7.5px] font-bold tabular-nums text-sky-200">M{cell.male} / F{cell.female}</span></td>;
+                    })}
+                    <td className="rounded-lg bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2 py-1.5 text-right text-white"><span className="block text-[13px] font-black tabular-nums">{groupCategory.totals.total.toLocaleString()}</span><span className="mt-0.5 block text-[7px] font-semibold text-sky-200">verified</span></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+          {groupCategory.uncategorized > 0 && <p className="mt-1.5 text-[7px] text-slate-400">Group and overall totals include {groupCategory.uncategorized.toLocaleString()} verified record{groupCategory.uncategorized === 1 ? "" : "s"} outside the four category columns.</p>}
+        </PrintCard>
+        <SheetFooter page={3} />
+      </section>
+
+      {/* PAGE 4 */}
+      <section className="report-sheet">
+        <RunningHeader date={date} generatedAt={report.generatedAt} page={4} />
         <PrintSectionTitle title="Attendance & community" subtitle="Baptism breakdown, altar call responses, membership split, age groups and executive insights" />
         <PrintCard className="mb-3 p-3">
           <div className="flex items-start justify-between gap-2">
@@ -607,7 +714,7 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
             ))}
           </div>
         </PrintCard>
-        <SheetFooter page={3} />
+        <SheetFooter page={4} />
       </section>
     </div>
   );
