@@ -285,6 +285,32 @@ export function computeHeadcountRanges(entries: HeadcountEntryLike[]): Headcount
   return ranges;
 }
 
+export type BaptismCategoryTotals = { male: number; female: number; total: number };
+export type BaptismBreakdown = BaptismCategoryTotals & { byCategory: Record<HeadcountCategory, BaptismCategoryTotals> };
+
+export function computeBaptismBreakdown(entries: { category: string; maleCount: number; femaleCount: number }[]): BaptismBreakdown {
+  const byCategory: Record<HeadcountCategory, BaptismCategoryTotals> = {
+    ADULT: { male: 0, female: 0, total: 0 },
+    YOUTH: { male: 0, female: 0, total: 0 },
+    CHILDREN: { male: 0, female: 0, total: 0 },
+    CAMPUS: { male: 0, female: 0, total: 0 },
+  };
+  const result: BaptismCategoryTotals = { male: 0, female: 0, total: 0 };
+  for (const entry of entries) {
+    const category = normalizeReportCategory(entry.category);
+    if (!category) continue;
+    const male = Math.max(0, entry.maleCount ?? 0);
+    const female = Math.max(0, entry.femaleCount ?? 0);
+    byCategory[category].male += male;
+    byCategory[category].female += female;
+    byCategory[category].total += male + female;
+    result.male += male;
+    result.female += female;
+    result.total += male + female;
+  }
+  return { ...result, byCategory };
+}
+
 export type MembershipBreakdown = { members: number; nonMembers: number; total: number };
 
 /** Every department/role counts as a Member except an explicit Non-Member entry. */

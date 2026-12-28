@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Cell, Label, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BadgeCheck, BarChart3, CalendarCheck, CalendarDays, Clock3, Download, FileText, Flame, LayoutGrid, LoaderCircle, ShieldCheck, TrendingDown, TrendingUp, User, UserCheck, Users } from "lucide-react";
+import { BadgeCheck, BarChart3, CalendarCheck, CalendarDays, Clock3, Download, Droplets, FileText, Flame, LayoutGrid, LoaderCircle, ShieldCheck, TrendingDown, TrendingUp, User, UserCheck, Users } from "lucide-react";
 import { HEADCOUNT_CATEGORIES, type HeadcountCategory } from "@/lib/headcount-data";
-import type { AgeGroupStat, AltarCallBreakdown, DailyHighestHeadcount, DailyNonMemberCount, DayVerification, HeadcountDay, HeadcountRange, HeadcountRanges, HeatmapCell, MembershipBreakdown, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
+import type { AgeGroupStat, AltarCallBreakdown, BaptismBreakdown, DailyHighestHeadcount, DailyNonMemberCount, DayVerification, HeadcountDay, HeadcountRange, HeadcountRanges, HeatmapCell, MembershipBreakdown, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
 import { REPORT_CATEGORIES } from "@/lib/reports";
 import { ReportPrintDocument } from "@/components/features/reports/report-print-document";
 
@@ -24,6 +24,7 @@ type ReportData = {
   dailyHighestHeadcount: DailyHighestHeadcount[];
   dailyNonMembers: DailyNonMemberCount[];
   altarCall: AltarCallBreakdown;
+  baptism: BaptismBreakdown;
   membership: MembershipBreakdown;
   ageGroups: AgeGroupStat[];
 };
@@ -321,6 +322,8 @@ export function ReportClient() {
   const headcountDay: HeadcountDay = report?.headcountDay ?? { date: effectiveDate, total: 0, male: 0, female: 0, byCategory: { ADULT: zeroHeadcountCategory, YOUTH: zeroHeadcountCategory, CHILDREN: zeroHeadcountCategory, CAMPUS: zeroHeadcountCategory } };
   const ageGroups = report?.ageGroups ?? [];
   const altarCall: AltarCallBreakdown = report?.altarCall ?? { male: 0, female: 0, total: 0, byDay: [], byCategory: { ADULT: { male: 0, female: 0, total: 0 }, YOUTH: { male: 0, female: 0, total: 0 }, CHILDREN: { male: 0, female: 0, total: 0 }, CAMPUS: { male: 0, female: 0, total: 0 } } };
+  const zeroBaptismCategory = { male: 0, female: 0, total: 0 };
+  const baptism: BaptismBreakdown = report?.baptism ?? { male: 0, female: 0, total: 0, byCategory: { ADULT: zeroBaptismCategory, YOUTH: zeroBaptismCategory, CHILDREN: zeroBaptismCategory, CAMPUS: zeroBaptismCategory } };
   const membership: MembershipBreakdown = report?.membership ?? { members: 0, nonMembers: 0, total: 0 };
   const membershipData = [
     { name: "Members", value: membership.members, fill: "var(--secondary)" },
@@ -752,7 +755,34 @@ export function ReportClient() {
           </section>
 
           <section aria-labelledby="report-charts-heading" className="space-y-3">
-            <SectionHeading id="report-charts-heading" icon={LayoutGrid} title="Attendance & community" hint="Altar call responses, membership split and verified age groups" />
+            <SectionHeading id="report-charts-heading" icon={LayoutGrid} title="Attendance & community" hint="Baptism breakdown, altar call responses, membership split and verified age groups" />
+            <ReportCard id="report-baptism-heading" icon={Droplets} title="Baptism breakdown" subtitle="Recorded baptisms by category with male and female totals." badge={<span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">{baptism.total.toLocaleString()} baptised</span>}>
+              {baptism.total === 0 ? (
+                <EmptyPanel message="No baptism counts recorded yet. Enter them in the Baptism tab on the Headcount page." />
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  {REPORT_CATEGORIES.map((key) => {
+                    const totals = baptism.byCategory[key];
+                    return (
+                      <div key={key} className="rounded-xl border border-[var(--border)] bg-slate-50/60 px-3.5 py-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">{categoryLabel(key)}</span>
+                          <strong className="text-sm font-black tabular-nums text-slate-950">{totals.total.toLocaleString()}</strong>
+                        </div>
+                        <p className="mt-1.5 flex items-center justify-between text-[10px] font-bold tabular-nums">
+                          <span className="text-sky-700">Male {totals.male.toLocaleString()}</span>
+                          <span className="text-rose-600">Female {totals.female.toLocaleString()}</span>
+                        </p>
+                        <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+                          <div className="bg-gradient-to-r from-sky-400 to-blue-600" style={{ width: `${share(totals.male, totals.total)}%` }} />
+                          <div className="bg-gradient-to-r from-rose-400 to-rose-500" style={{ width: `${share(totals.female, totals.total)}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </ReportCard>
             <div className="report-community-grid grid gap-4 xl:grid-cols-3">
               <ReportCard id="report-altar-heading" icon={Flame} title="Altar call breakdown" subtitle="Male and female responses recorded across headcount messages." badge={<span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">{altarCall.total.toLocaleString()} total</span>}>
                 {altarCall.total === 0 ? (

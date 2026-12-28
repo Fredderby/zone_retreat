@@ -29,6 +29,7 @@ const ACTION_LABELS: Record<string, string> = {
   HEADCOUNT_CREATED: "Headcount recorded",
   HEADCOUNT_UPDATED: "Headcount updated",
   HEADCOUNT_DELETED: "Headcount deleted",
+  BAPTISM_UPDATED: "Baptism breakdown updated",
   VERIFICATION_REVERSED: "Verification reversed",
   VERIFICATION_REVERSAL: "Verification reversed",
   DUPLICATE_REVIEW_KEPT: "Duplicate kept",

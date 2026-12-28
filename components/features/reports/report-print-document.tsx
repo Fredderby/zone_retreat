@@ -2,10 +2,11 @@
 
 import type { ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Label, LabelList, Pie, PieChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
-import { BadgeCheck, BarChart3, CalendarCheck, Flame, ShieldCheck, TrendingDown, TrendingUp, UserCheck, Users } from "lucide-react";
+import { BadgeCheck, BarChart3, CalendarCheck, Droplets, Flame, ShieldCheck, TrendingDown, TrendingUp, UserCheck, Users } from "lucide-react";
 import type {
   AgeGroupStat,
   AltarCallBreakdown,
+  BaptismBreakdown,
   DailyHighestHeadcount,
   DailyNonMemberCount,
   DayVerification,
@@ -30,6 +31,7 @@ export type ReportPrintData = {
   dailyHighestHeadcount: DailyHighestHeadcount[];
   dailyNonMembers: DailyNonMemberCount[];
   altarCall: AltarCallBreakdown;
+  baptism: BaptismBreakdown;
   membership: MembershipBreakdown;
   ageGroups: AgeGroupStat[];
 };
@@ -152,7 +154,7 @@ function HeatTile({ cell, max }: { cell: HeatmapCell; max: number }) {
 }
 
 export function ReportPrintDocument({ report, date }: { report: ReportPrintData; date: string }) {
-  const { verified, dayVerified, heatmap, headcountDay, headcountRanges, altarCall, membership, ageGroups, registeredTotal, dailyHighestHeadcount, dailyNonMembers } = report;
+  const { verified, dayVerified, heatmap, headcountDay, headcountRanges, altarCall, baptism, membership, ageGroups, registeredTotal, dailyHighestHeadcount, dailyNonMembers } = report;
   const verifiedPct = share(verified.total, registeredTotal);
   const dailyVerified = heatmap.days.map((day) => {
     const cell = heatmap.dayTotals[day] ?? EMPTY_CELL;
@@ -487,7 +489,32 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
       {/* PAGE 3 */}
       <section className="report-sheet">
         <RunningHeader date={date} generatedAt={report.generatedAt} page={3} />
-        <PrintSectionTitle title="Attendance & community" subtitle="Altar call responses, membership split, age groups and executive insights" />
+        <PrintSectionTitle title="Attendance & community" subtitle="Baptism breakdown, altar call responses, membership split, age groups and executive insights" />
+        <PrintCard className="mb-3 p-3">
+          <div className="flex items-start justify-between gap-2">
+            <div><h3 className="flex items-center gap-1.5 text-[9.5px] font-black uppercase tracking-[0.12em] text-slate-800"><Droplets className="h-3 w-3 text-sky-600" aria-hidden="true" />Baptism breakdown</h3><p className="mt-0.5 text-[8px] text-slate-500">Male and female baptisms recorded for each category.</p></div>
+            <span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[8px] font-bold text-sky-700">{baptism.total.toLocaleString()} baptised</span>
+          </div>
+          {baptism.total === 0 ? (
+            <div className="mt-2"><EmptyBlock message="No baptism counts recorded yet." /></div>
+          ) : (
+            <div className="mt-2 grid grid-cols-4 gap-2">
+              {CATEGORY_ORDER.map((key) => {
+                const totals = baptism.byCategory[key];
+                return (
+                  <div key={key} className="rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-1.5">
+                    <div className="flex items-center justify-between gap-1.5"><span className="text-[7.5px] font-bold uppercase tracking-[0.08em] text-slate-500">{CATEGORY_LABEL[key]}</span><strong className="text-[10px] font-black tabular-nums text-slate-950">{totals.total.toLocaleString()}</strong></div>
+                    <p className="mt-0.5 flex items-center justify-between text-[7.5px] font-bold tabular-nums"><span className="text-sky-700">M {totals.male}</span><span className="text-rose-600">F {totals.female}</span></p>
+                    <div className="mt-1 flex h-[3px] overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+                      <div className="bg-sky-500" style={{ width: `${share(totals.male, totals.total)}%` }} />
+                      <div className="bg-rose-500" style={{ width: `${share(totals.female, totals.total)}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </PrintCard>
         <div className="grid grid-cols-3 items-stretch gap-3">
           <PrintCard className="flex flex-col p-3.5">
             <div className="flex items-start justify-between gap-2">

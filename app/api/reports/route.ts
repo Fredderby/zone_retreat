@@ -4,6 +4,7 @@ import { ForbiddenError, requirePermission } from "@/lib/rbac";
 import {
   buildVerificationHeatmap,
   computeAgeGroupBreakdown,
+  computeBaptismBreakdown,
   computeAltarCallBreakdown,
   computeDailyHighestHeadcount,
   computeDailyNonMembers,
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const requestedDate = (url.searchParams.get("date") ?? "").trim();
     const date = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : dateKey(new Date()) ?? "";
-    const [verifiedRows, headcountEntries, registeredTotal] = await Promise.all([
+    const [verifiedRows, headcountEntries, baptismEntries, registeredTotal] = await Promise.all([
       prisma.registration.findMany({
         where: { verificationStatus: "VERIFIED" },
         select: { gender: true, churchStatusRaw: true, ageGroup: true, verifiedAt: true, regionGroupRaw: true, normalizedRegionGroup: true, departmentUnit: true },
@@ -29,6 +30,7 @@ export async function GET(request: Request) {
       prisma.headcountEntry.findMany({
         select: { id: true, category: true, date: true, dayLabel: true, session: true, message: true, messageNumber: true, maleCount: true, femaleCount: true, altarCallMale: true, altarCallFemale: true, updatedAt: true },
       }),
+      prisma.baptismEntry.findMany({ select: { category: true, maleCount: true, femaleCount: true } }),
       prisma.registration.count(),
     ]);
 
@@ -53,6 +55,7 @@ export async function GET(request: Request) {
       dailyHighestHeadcount: computeDailyHighestHeadcount(headcountEntries),
       dailyNonMembers: computeDailyNonMembers(rows),
       altarCall: computeAltarCallBreakdown(headcountEntries),
+      baptism: computeBaptismBreakdown(baptismEntries),
       membership: computeMembershipBreakdown(rows),
       ageGroups: computeAgeGroupBreakdown(rows),
     });

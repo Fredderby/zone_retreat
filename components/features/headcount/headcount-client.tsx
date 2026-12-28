@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, BookUser, CalendarDays, CheckCircle2, ClipboardList, Flame, Hash, HeartHandshake, LoaderCircle, MessageSquare, Pencil, Search, Sparkles, Trash2, User, Users, X } from "lucide-react";
+import { BadgeCheck, BookUser, CalendarDays, CheckCircle2, ClipboardList, Droplets, Flame, Hash, HeartHandshake, LoaderCircle, MessageSquare, Pencil, Search, Sparkles, Trash2, User, Users, X } from "lucide-react";
 import { toast } from "sonner";
+import { BaptismForm } from "./baptism-form";
 import { MobileBadge, MobileCard, MobileCardList, MobileCardState } from "@/components/features/common/mobile-cards";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/features/dashboard/stat-card";
@@ -96,6 +97,7 @@ export function HeadcountCards({
 
 export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
   const queryClient = useQueryClient();
+  const [tab, setTab] = useState<"headcount" | "baptism">("headcount");
   const [category, setCategory] = useState<HeadcountCategory>("ADULT");
   const [messageId, setMessageId] = useState("");
   const [counts, setCounts] = useState(emptyCounts);
@@ -139,7 +141,7 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
   const progressPercent = Math.round((completed / 6) * 100);
 
   function resetForm() { setMessageId(""); setCounts(emptyCounts); setTestimony(""); setEditingId(null); setError(null); }
-  function switchCategory(next: HeadcountCategory) { setCategory(next); resetForm(); }
+  function switchCategory(next: HeadcountCategory) { setTab("headcount"); setCategory(next); resetForm(); }
 
   function selectMessage(id: string) {
     setMessageId(id); setError(null);
@@ -216,8 +218,8 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
       <PageHeader
         eyebrow="Retreat attendance"
         title="Headcount"
-        description="Record attendance for every message across the retreat — by category, day and session."
-        meta={<><span>{HEADCOUNT_MESSAGES[category].length} {singular} messages</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>24–28 December 2026</span></>}
+        description={tab === "baptism" ? "Record baptism counts by category with male and female breakdowns for the executive report." : "Record attendance for every message across the retreat — by category, day and session."}
+        meta={tab === "baptism" ? <><span>4 categories</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Male &amp; Female breakdown</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>Included in report</span></> : <><span>{HEADCOUNT_MESSAGES[category].length} {singular} messages</span><span className="h-1 w-1 rounded-full bg-[var(--border)]" /><span>24–28 December 2026</span></>}
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -228,16 +230,22 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
         })}
       </div>
 
-      <div role="tablist" aria-label="Headcount category" className="grid grid-cols-2 gap-2 rounded-[1.35rem] border border-[var(--border)] bg-white/70 p-2 shadow-sm backdrop-blur sm:grid-cols-4">
+      <div role="tablist" aria-label="Headcount category" className="grid grid-cols-2 gap-2 rounded-[1.35rem] border border-[var(--border)] bg-white/70 p-2 shadow-sm backdrop-blur sm:grid-cols-3 lg:grid-cols-5">
         {HEADCOUNT_CATEGORIES.map((entry) => {
-          const active = entry.key === category;
+          const active = tab === "headcount" && entry.key === category;
           return <button key={entry.key} type="button" role="tab" aria-selected={active} onClick={() => switchCategory(entry.key)} className={`relative min-h-12 overflow-hidden rounded-xl px-3 py-2 text-left transition ${active ? "bg-gradient-to-r from-sky-600 to-blue-600 text-white shadow-[0_14px_30px_-14px_rgba(37,99,235,.6)]" : "text-slate-600 hover:bg-sky-50 hover:text-sky-800"}`}>
             <span className="block text-sm font-bold">{entry.label}</span>
             <span className={`block text-[11px] ${active ? "text-sky-100" : "text-slate-400"}`}>{HEADCOUNT_MESSAGES[entry.key].length} messages</span>
           </button>;
         })}
+        <button type="button" role="tab" aria-selected={tab === "baptism"} onClick={() => { setTab("baptism"); resetForm(); }} className={`relative min-h-12 overflow-hidden rounded-xl px-3 py-2 text-left transition ${tab === "baptism" ? "bg-gradient-to-r from-sky-600 to-blue-600 text-white shadow-[0_14px_30px_-14px_rgba(37,99,235,.6)]" : "text-slate-600 hover:bg-sky-50 hover:text-sky-800"}`}>
+          <span className="flex items-center gap-1.5 text-sm font-bold"><Droplets className="h-4 w-4" aria-hidden="true" />Baptism</span>
+          <span className={`block text-[11px] ${tab === "baptism" ? "text-sky-100" : "text-slate-400"}`}>4 categories · M / F</span>
+        </button>
       </div>
 
+      {tab === "baptism" ? <BaptismForm canWrite={canWrite} /> : (
+      <>
       {canWrite ? (
         <form id="headcount-form" onSubmit={submit} noValidate className="relative scroll-mt-6 overflow-hidden rounded-[1.45rem] border border-[#dbe7f4] bg-gradient-to-b from-white to-[#f8fbff] p-5 shadow-[0_28px_70px_-42px_rgba(15,31,51,.5)] ring-1 ring-white/70 sm:p-7">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-400 via-blue-600 to-cyan-400" aria-hidden="true" />
@@ -356,6 +364,8 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
             <div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setDeleteTarget(null)} disabled={deleting} className="inline-flex min-h-11 items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 disabled:opacity-60">Cancel</button><button type="button" onClick={() => void confirmDelete()} disabled={deleting} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-red-500 to-rose-600 px-4 py-2 text-sm font-bold text-white shadow-sm disabled:opacity-60">{deleting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}Delete entry</button></div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );
