@@ -15,8 +15,8 @@ import {
   computeDayVerification,
   computeHeadcountRanges,
   computeMembershipBreakdown,
+  computeDailyNonMembersBreakdown,
   computeVerifiedSummary,
-  computeVisitorsBreakdown,
   dateKey,
 } from "@/lib/reports";
 
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
         select: { gender: true, churchStatusRaw: true, ageGroup: true, verifiedAt: true, regionGroupRaw: true, normalizedRegionGroup: true, departmentUnit: true },
       }),
       prisma.headcountEntry.findMany({
-        select: { id: true, category: true, date: true, dayLabel: true, session: true, message: true, messageNumber: true, maleCount: true, femaleCount: true, altarCallMale: true, altarCallFemale: true, visitorMale: true, visitorFemale: true, updatedAt: true },
+        select: { id: true, category: true, date: true, dayLabel: true, session: true, message: true, messageNumber: true, maleCount: true, femaleCount: true, altarCallMale: true, altarCallFemale: true, updatedAt: true },
       }),
       prisma.baptismEntry.findMany({ select: { category: true, maleCount: true, femaleCount: true } }),
       prisma.registration.count(),
@@ -61,8 +61,8 @@ export async function GET(request: Request) {
       dailyCategoryVerification: computeDailyCategoryVerification(rows),
       dailyHeadcountGender: computeDailyHeadcountGender(headcountEntries),
       dailyNonMembers: computeDailyNonMembers(rows),
+      dailyNonMembersBreakdown: computeDailyNonMembersBreakdown(rows),
       altarCall: computeAltarCallBreakdown(headcountEntries),
-      visitors: computeVisitorsBreakdown(headcountEntries),
       baptism: computeBaptismBreakdown(baptismEntries),
       membership: computeMembershipBreakdown(rows),
       ageGroups: computeAgeGroupBreakdown(rows),

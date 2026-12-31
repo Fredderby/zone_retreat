@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Cell, Label, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BadgeCheck, BarChart3, CalendarCheck, CalendarDays, Clock3, Download, Droplets, FileText, Flame, LayoutGrid, LoaderCircle, ShieldCheck, TrendingDown, TrendingUp, User, UserCheck, UserPlus, Users } from "lucide-react";
 import { HEADCOUNT_CATEGORIES, type HeadcountCategory } from "@/lib/headcount-data";
-import type { AgeGroupStat, AltarCallBreakdown, BaptismBreakdown, DailyCategoryVerification, DailyHeadcountGenderRow, DailyHighestHeadcount, DailyNonMemberCount, DayVerification, GroupCategoryBreakdown, GroupCategoryCell, HeadcountDay, HeadcountRange, HeadcountRanges, HeatmapCell, MembershipBreakdown, VerifiedSummary, VerificationHeatmap, VisitorsBreakdown } from "@/lib/reports";
+import type { AgeGroupStat, AltarCallBreakdown, BaptismBreakdown, DailyCategoryVerification, DailyHeadcountGenderRow, DailyHighestHeadcount, DailyNonMemberBreakdown, DailyNonMemberCount, DayVerification, GroupCategoryBreakdown, GroupCategoryCell, HeadcountDay, HeadcountRange, HeadcountRanges, HeatmapCell, MembershipBreakdown, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
 import { REPORT_CATEGORIES } from "@/lib/reports";
 import { ReportPrintDocument } from "@/components/features/reports/report-print-document";
 
@@ -27,7 +27,7 @@ type ReportData = {
   dailyHighestHeadcount: DailyHighestHeadcount[];
   dailyNonMembers: DailyNonMemberCount[];
   altarCall: AltarCallBreakdown;
-  visitors: VisitorsBreakdown;
+  dailyNonMembersBreakdown: DailyNonMemberBreakdown;
   baptism: BaptismBreakdown;
   membership: MembershipBreakdown;
   ageGroups: AgeGroupStat[];
@@ -385,14 +385,12 @@ export function ReportClient() {
   const headcountDay: HeadcountDay = report?.headcountDay ?? { date: effectiveDate, total: 0, male: 0, female: 0, byCategory: { ADULT: zeroHeadcountCategory, YOUTH: zeroHeadcountCategory, CHILDREN: zeroHeadcountCategory, CAMPUS: zeroHeadcountCategory } };
   const ageGroups = report?.ageGroups ?? [];
   const altarCall: AltarCallBreakdown = report?.altarCall ?? { male: 0, female: 0, total: 0, byDay: [], byCategory: { ADULT: { male: 0, female: 0, total: 0 }, YOUTH: { male: 0, female: 0, total: 0 }, CHILDREN: { male: 0, female: 0, total: 0 }, CAMPUS: { male: 0, female: 0, total: 0 } } };
-  const visitors: VisitorsBreakdown = report?.visitors ?? { male: 0, female: 0, total: 0, byDay: [], byCategory: { ADULT: { male: 0, female: 0, total: 0 }, YOUTH: { male: 0, female: 0, total: 0 }, CHILDREN: { male: 0, female: 0, total: 0 }, CAMPUS: { male: 0, female: 0, total: 0 } } };
-  const convertVisitorDays = [...new Set([...altarCall.byDay.map((day) => day.date), ...visitors.byDay.map((day) => day.date)])]
-    .sort()
-    .map((date) => ({
-      date,
-      converts: altarCall.byDay.find((day) => day.date === date) ?? { date, male: 0, female: 0, total: 0 },
-      visitors: visitors.byDay.find((day) => day.date === date) ?? { date, male: 0, female: 0, total: 0 },
-    }));
+  const dailyNonMembersBreakdown: DailyNonMemberBreakdown = report?.dailyNonMembersBreakdown ?? {
+    days: [],
+    totals: zeroGroupCell,
+    byCategory: zeroCategoryMap,
+    peakDay: null,
+  };
   const zeroBaptismCategory = { male: 0, female: 0, total: 0 };
   const baptism: BaptismBreakdown = report?.baptism ?? { male: 0, female: 0, total: 0, byCategory: { ADULT: zeroBaptismCategory, YOUTH: zeroBaptismCategory, CHILDREN: zeroBaptismCategory, CAMPUS: zeroBaptismCategory } };
   const membership: MembershipBreakdown = report?.membership ?? { members: 0, nonMembers: 0, total: 0 };
@@ -1040,74 +1038,74 @@ export function ReportClient() {
             </ReportCard>
 
             <ReportCard
-              id="report-converts-visitors-heading"
+              id="report-daily-nonmembers-heading"
               icon={UserPlus}
-              title="Daily converts & visitors"
-              subtitle="Daily altar call converts and visitors, each with male and female splits."
-              badge={<span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">{altarCall.total.toLocaleString()} converts · {visitors.total.toLocaleString()} visitors</span>}
+              title="Daily non-member breakdown"
+              subtitle="Verified Non-member attendees by day with gender and category splits."
+              badge={dailyNonMembersBreakdown.peakDay ? <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">Peak {dailyNonMembersBreakdown.days.find((day) => day.date === dailyNonMembersBreakdown.peakDay)?.total.toLocaleString() ?? 0} · {formatShortDate(dailyNonMembersBreakdown.peakDay)}</span> : undefined}
             >
-              {convertVisitorDays.length === 0 ? (
-                <EmptyPanel message="No converts or visitors recorded yet. Daily totals will appear here as headcount entries are recorded." />
+              {dailyNonMembersBreakdown.days.length === 0 ? (
+                <EmptyPanel message="No verified attendees yet. Daily non-member breakdown will appear once verifications are recorded." />
               ) : (
                 <>
                   <div className="hidden sm:block">
-                    <table className="w-full table-fixed border-separate border-spacing-1.5 text-[11px]" aria-label="Daily converts and visitors by gender">
-                      <colgroup><col className="w-[16%]" />{["cM", "cF", "cT", "vM", "vF", "vT"].map((key) => <col key={key} />)}</colgroup>
+                    <table className="w-full table-fixed border-separate border-spacing-1.5 text-[11px]" aria-label="Daily non-member breakdown by gender and category">
+                      <colgroup><col className="w-[16%]" /><col /><col /><col className="w-[15%]" /><col className="w-[31%]" /></colgroup>
                       <thead>
                         <tr className="bg-[#0b1f3a] text-white">
                           <th scope="col" className="rounded-xl px-3 py-2 text-left text-[9px] font-black uppercase tracking-[0.14em] text-sky-100">Day</th>
-                          <th scope="col" className="rounded-xl px-2 py-2 text-center text-[9px] font-black uppercase tracking-[0.12em] text-emerald-100">Converts M</th>
-                          <th scope="col" className="rounded-xl px-2 py-2 text-center text-[9px] font-black uppercase tracking-[0.12em] text-emerald-100">Converts F</th>
-                          <th scope="col" className="rounded-xl px-2 py-2 text-center text-[9px] font-black uppercase tracking-[0.12em] text-emerald-100">Converts</th>
-                          <th scope="col" className="rounded-xl px-2 py-2 text-center text-[9px] font-black uppercase tracking-[0.12em] text-sky-100">Visitors M</th>
-                          <th scope="col" className="rounded-xl px-2 py-2 text-center text-[9px] font-black uppercase tracking-[0.12em] text-sky-100">Visitors F</th>
-                          <th scope="col" className="rounded-xl px-2 py-2 text-center text-[9px] font-black uppercase tracking-[0.12em] text-sky-100">Visitors</th>
+                          <th scope="col" className="rounded-xl px-2 py-2 text-center text-[9px] font-black uppercase tracking-[0.14em] text-sky-100">Male</th>
+                          <th scope="col" className="rounded-xl px-2 py-2 text-center text-[9px] font-black uppercase tracking-[0.14em] text-sky-100">Female</th>
+                          <th scope="col" className="rounded-xl px-2 py-2 text-right text-[9px] font-black uppercase tracking-[0.14em] text-sky-100">Total</th>
+                          <th scope="col" className="rounded-xl px-2 py-2 text-left text-[9px] font-black uppercase tracking-[0.14em] text-sky-100">Category mix</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {convertVisitorDays.map((day) => (
+                        {dailyNonMembersBreakdown.days.map((day) => (
                           <tr key={day.date}>
-                            <th scope="row" className="rounded-xl border border-slate-200 bg-gradient-to-r from-white to-slate-50 px-3 py-2 text-left align-middle"><span className="block text-[12px] font-bold text-slate-900">{formatShortDate(day.date)}</span><span className="mt-0.5 block text-[9px] font-semibold text-slate-500">{formatLongDate(day.date).split(",")[0]}</span></th>
-                            <td className="rounded-xl border border-emerald-100 bg-emerald-50/50 px-2 py-2 text-center text-[13px] font-black tabular-nums text-sky-700">{day.converts.male.toLocaleString()}</td>
-                            <td className="rounded-xl border border-emerald-100 bg-emerald-50/50 px-2 py-2 text-center text-[13px] font-black tabular-nums text-rose-600">{day.converts.female.toLocaleString()}</td>
-                            <td className="rounded-xl bg-gradient-to-b from-[#065f46] to-[#0b1f3a] px-2 py-2 text-center text-[13px] font-black tabular-nums text-white">{day.converts.total.toLocaleString()}</td>
-                            <td className="rounded-xl border border-sky-100 bg-sky-50/50 px-2 py-2 text-center text-[13px] font-black tabular-nums text-sky-700">{day.visitors.male.toLocaleString()}</td>
-                            <td className="rounded-xl border border-sky-100 bg-sky-50/50 px-2 py-2 text-center text-[13px] font-black tabular-nums text-rose-600">{day.visitors.female.toLocaleString()}</td>
-                            <td className="rounded-xl bg-gradient-to-b from-[#0b1f3a] to-[#1d4ed8] px-2 py-2 text-center text-[13px] font-black tabular-nums text-white">{day.visitors.total.toLocaleString()}</td>
+                            <th scope="row" className="rounded-xl border border-slate-200 bg-gradient-to-r from-white to-slate-50 px-3 py-2 text-left align-middle">
+                              <span className="block text-[12px] font-bold text-slate-900">{formatShortDate(day.date)}</span>
+                              <span className="mt-0.5 block text-[9px] font-semibold text-slate-500">{formatLongDate(day.date).split(",")[0]}</span>
+                            </th>
+                            <td className="p-0 align-middle"><GenderShareTile count={day.male} total={day.total} tone="sky" /></td>
+                            <td className="p-0 align-middle"><GenderShareTile count={day.female} total={day.total} tone="rose" /></td>
+                            <td className="rounded-xl bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2.5 py-2 text-right align-middle text-white"><span className="block text-[15px] font-black leading-none tabular-nums">{day.total.toLocaleString()}</span><span className="mt-1 block text-[8px] font-bold tabular-nums text-sky-200">M{day.male} / F{day.female}</span></td>
+                            <td className="rounded-xl border border-slate-200 bg-slate-50/60 px-2 py-1.5 align-middle">
+                              <div className="grid grid-cols-4 gap-1.5">
+                                {REPORT_CATEGORIES.map((key) => <div key={key} className="rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-center"><span className="block text-[7.5px] font-bold uppercase tracking-[0.06em] text-slate-400">{categoryLabel(key)}</span><strong className="block text-[10px] font-black tabular-nums text-slate-900">{day.byCategory[key].total.toLocaleString()}</strong></div>)}
+                              </div>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
                       <tfoot>
                         <tr>
-                          <td className="rounded-xl bg-[#0b1f3a] px-3 py-2 text-left text-[9px] font-black uppercase tracking-[0.12em] text-sky-200">All days</td>
-                          <td className="rounded-xl bg-[#0b1f3a] px-2 py-2 text-center text-[13px] font-black tabular-nums text-sky-200">{altarCall.male.toLocaleString()}</td>
-                          <td className="rounded-xl bg-[#0b1f3a] px-2 py-2 text-center text-[13px] font-black tabular-nums text-rose-200">{altarCall.female.toLocaleString()}</td>
-                          <td className="rounded-xl bg-[#0b1f3a] px-2 py-2 text-center text-[13px] font-black tabular-nums text-white">{altarCall.total.toLocaleString()}</td>
-                          <td className="rounded-xl bg-[#0b1f3a] px-2 py-2 text-center text-[13px] font-black tabular-nums text-sky-200">{visitors.male.toLocaleString()}</td>
-                          <td className="rounded-xl bg-[#0b1f3a] px-2 py-2 text-center text-[13px] font-black tabular-nums text-rose-200">{visitors.female.toLocaleString()}</td>
-                          <td className="rounded-xl bg-[#0b1f3a] px-2 py-2 text-center text-[13px] font-black tabular-nums text-white">{visitors.total.toLocaleString()}</td>
+                          <td className="rounded-xl bg-gradient-to-r from-[#0b1f3a] to-[#143a67] px-3 py-2 text-left text-white"><span className="block text-[9px] font-black uppercase tracking-[0.12em] text-sky-200">All days</span><span className="mt-0.5 block text-[8px] font-semibold text-sky-200/80">{dailyNonMembersBreakdown.days.length} day{dailyNonMembersBreakdown.days.length === 1 ? "" : "s"}</span></td>
+                          <td className="rounded-xl bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2 py-2 text-center text-white"><span className="block text-[14px] font-black tabular-nums">{dailyNonMembersBreakdown.totals.male.toLocaleString()}</span><span className="mt-0.5 block text-[8px] font-semibold text-sky-200">male</span></td>
+                          <td className="rounded-xl bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2 py-2 text-center text-white"><span className="block text-[14px] font-black tabular-nums">{dailyNonMembersBreakdown.totals.female.toLocaleString()}</span><span className="mt-0.5 block text-[8px] font-semibold text-sky-200">female</span></td>
+                          <td className="rounded-xl bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2.5 py-2 text-right text-white"><span className="block text-[16px] font-black tabular-nums">{dailyNonMembersBreakdown.totals.total.toLocaleString()}</span><span className="mt-0.5 block text-[8px] font-semibold text-sky-200">total</span></td>
+                          <td className="rounded-xl bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2 py-1.5 text-white"><div className="grid grid-cols-4 gap-1.5">{REPORT_CATEGORIES.map((key) => <div key={key} className="rounded-lg bg-white/10 px-1.5 py-1 text-center"><span className="block text-[7.5px] font-bold uppercase tracking-[0.06em] text-sky-200">{categoryLabel(key)}</span><strong className="block text-[10px] font-black tabular-nums">{dailyNonMembersBreakdown.byCategory[key].total.toLocaleString()}</strong></div>)}</div></td>
                         </tr>
                       </tfoot>
                     </table>
                   </div>
-                  <div className="space-y-2.5 sm:hidden" aria-label="Daily converts and visitors cards">
-                    {convertVisitorDays.map((day) => (
+                  <div className="space-y-2.5 sm:hidden" aria-label="Daily non-member breakdown cards">
+                    {dailyNonMembersBreakdown.days.map((day) => (
                       <div key={day.date} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-                        <div className="flex items-center justify-between gap-2"><span className="text-[12px] font-bold text-slate-900">{formatShortDate(day.date)}</span><span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[10px] font-black tabular-nums text-white">{day.converts.total + day.visitors.total} total</span></div>
-                        <div className="mt-2 grid grid-cols-2 gap-1.5">
-                          <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-2 text-center"><p className="text-[8px] font-bold uppercase text-emerald-700">Converts</p><p className="text-[11px] font-bold tabular-nums text-slate-900">M {day.converts.male} · F {day.converts.female}</p><strong className="text-[15px] font-black tabular-nums text-slate-950">{day.converts.total.toLocaleString()}</strong></div>
-                          <div className="rounded-xl border border-sky-100 bg-sky-50/60 p-2 text-center"><p className="text-[8px] font-bold uppercase text-sky-700">Visitors</p><p className="text-[11px] font-bold tabular-nums text-slate-900">M {day.visitors.male} · F {day.visitors.female}</p><strong className="text-[15px] font-black tabular-nums text-slate-950">{day.visitors.total.toLocaleString()}</strong></div>
-                        </div>
+                        <div className="flex items-center justify-between gap-2"><span className="text-[12px] font-bold text-slate-900">{formatShortDate(day.date)}</span><span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[10px] font-black tabular-nums text-white">{day.total.toLocaleString()}</span></div>
+                        <div className="mt-2 grid grid-cols-2 gap-1.5"><GenderShareTile count={day.male} total={day.total} tone="sky" /><GenderShareTile count={day.female} total={day.total} tone="rose" /></div>
+                        <div className="mt-2 grid grid-cols-4 gap-1">{REPORT_CATEGORIES.map((key) => <div key={key} className="rounded-lg border border-slate-200 bg-slate-50 px-1 py-1 text-center"><span className="block text-[7px] font-bold uppercase text-slate-400">{categoryLabel(key)}</span><strong className="text-[10px] font-black tabular-nums text-slate-900">{day.byCategory[key].total}</strong></div>)}</div>
                       </div>
                     ))}
                   </div>
+                  <p className="mt-2 text-[10px] leading-relaxed text-slate-400">Uses the defined membership rule: every department/role counts as a Member except an explicit Non-member entry.</p>
                 </>
               )}
             </ReportCard>
           </section>
 
           <section aria-labelledby="report-charts-heading" className="space-y-3">
-            <SectionHeading id="report-charts-heading" icon={LayoutGrid} title="Attendance & community" hint="Baptism, daily converts and visitors, membership split and verified age groups" />
+            <SectionHeading id="report-charts-heading" icon={LayoutGrid} title="Attendance & community" hint="Baptism breakdown, altar call responses, membership split and verified age groups" />
             <ReportCard id="report-baptism-heading" icon={Droplets} title="Baptism breakdown" subtitle="Recorded baptisms by category with male and female totals." badge={<span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">{baptism.total.toLocaleString()} baptised</span>}>
               {baptism.total === 0 ? (
                 <EmptyPanel message="No baptism counts recorded yet. Enter them in the Baptism tab on the Headcount page." />
@@ -1135,7 +1133,7 @@ export function ReportClient() {
                 </div>
               )}
             </ReportCard>
-            <div className="report-community-grid grid gap-4 xl:grid-cols-2">
+            <div className="report-community-grid grid gap-4 xl:grid-cols-3">
               <ReportCard id="report-altar-heading" icon={Flame} title="Altar call breakdown" subtitle="Male and female responses recorded across headcount messages." badge={<span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">{altarCall.total.toLocaleString()} total</span>}>
                 {altarCall.total === 0 ? (
                   <EmptyPanel message="No altar call responses recorded yet. Male and female totals will appear here as headcount entries are recorded." />
@@ -1184,56 +1182,6 @@ export function ReportClient() {
                 )}
               </ReportCard>
 
-              <ReportCard id="report-visitors-heading" icon={UserPlus} title="Visitors breakdown" subtitle="Male and female visitors recorded across headcount messages." badge={<span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">{visitors.total.toLocaleString()} total</span>}>
-                {visitors.total === 0 ? (
-                  <EmptyPanel message="No visitors recorded yet. Visitor male and female totals will appear here as headcount entries are recorded." />
-                ) : (
-                  <>
-                    <MaleFemaleTiles male={visitors.male} female={visitors.female} total={visitors.total} />
-                    <div className="mt-4 grid grid-cols-2 gap-2.5">
-                      {REPORT_CATEGORIES.map((key) => {
-                        const totals = visitors.byCategory[key];
-                        return (
-                          <div key={key} className="rounded-xl border border-[var(--border)] bg-slate-50/50 px-3 py-2.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-slate-500 sm:text-[10px]">{categoryLabel(key)}</span>
-                              <span className="text-[11px] font-bold tabular-nums text-slate-900">{totals.total.toLocaleString()}</span>
-                            </div>
-                            <p className="mt-1 text-[10px] font-medium text-slate-500">Male <strong className="tabular-nums text-blue-700">{totals.male.toLocaleString()}</strong> · Female <strong className="tabular-nums text-rose-600">{totals.female.toLocaleString()}</strong></p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    {visitors.byDay.length > 0 && (
-                      <div className="mt-4">
-                        <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400 sm:text-[10px]">Daily visitors</p>
-                        <div className="space-y-1.5">
-                          {visitors.byDay.map((day) => (
-                            <div key={day.date} className="rounded-xl border border-[var(--border)] bg-slate-50/50 px-3 py-2.5">
-                              <div className="flex items-center justify-between gap-3 text-[11px] tabular-nums">
-                                <span className="font-semibold text-slate-600">{formatShortDate(day.date)}</span>
-                                <span className="flex items-center gap-3">
-                                  <span className="text-blue-700">M <strong>{day.male.toLocaleString()}</strong></span>
-                                  <span className="text-rose-600">F <strong>{day.female.toLocaleString()}</strong></span>
-                                  <span className="w-8 text-right font-bold text-slate-900">{day.total.toLocaleString()}</span>
-                                </span>
-                              </div>
-                              <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-                                <div className="bg-gradient-to-r from-sky-400 to-blue-600" style={{ width: `${share(day.male, day.total)}%` }} />
-                                <div className="bg-gradient-to-r from-rose-400 to-rose-500" style={{ width: `${share(day.female, day.total)}%` }} />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    <p className="mt-3 text-[10px] leading-relaxed text-slate-400">Visitor totals are captured with headcount entries and follow the same repeated-message deduplication rule.</p>
-                  </>
-                )}
-              </ReportCard>
-            </div>
-
-            <div className="report-community-grid grid gap-4 xl:grid-cols-2">
               <ReportCard id="report-membership-heading" icon={Users} title="Verified Members vs Non-Members" subtitle="All role statuses except Non-Member are grouped as Members." badge={<span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">{membership.total.toLocaleString()} verified</span>}>
                 {membership.total === 0 ? (
                   <EmptyPanel message="No verified attendees yet. The Members vs Non-Members split will appear once verifications are recorded." />

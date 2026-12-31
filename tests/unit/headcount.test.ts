@@ -15,8 +15,6 @@ const valid = {
   femaleCount: 135,
   altarCallMale: 12,
   altarCallFemale: 18,
-  visitorMale: 3,
-  visitorFemale: 5,
   strikingTestimony: "Many came forward in repentance",
 };
 

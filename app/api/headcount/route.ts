@@ -22,12 +22,12 @@ export async function GET(request: Request) {
     };
     const [rows, categoryRows, allPeakRows] = await Promise.all([
       prisma.headcountEntry.findMany({ where, orderBy: [{ date: "asc" }, { dayLabel: "asc" }, { messageNumber: "asc" }, { createdAt: "asc" }] }),
-      prisma.headcountEntry.findMany({ where: { category }, select: { maleCount: true, femaleCount: true, altarCallMale: true, altarCallFemale: true, visitorMale: true, visitorFemale: true } }),
+      prisma.headcountEntry.findMany({ where: { category }, select: { maleCount: true, femaleCount: true, altarCallMale: true, altarCallFemale: true } }),
       prisma.headcountEntry.findMany({ select: { category: true, date: true, session: true, message: true, dayLabel: true, messageNumber: true, maleCount: true, femaleCount: true } }),
     ]);
     const totals = categoryRows.reduce(
-      (sum, row) => ({ male: sum.male + row.maleCount, female: sum.female + row.femaleCount, altarMale: sum.altarMale + row.altarCallMale, altarFemale: sum.altarFemale + row.altarCallFemale, visitorMale: sum.visitorMale + row.visitorMale, visitorFemale: sum.visitorFemale + row.visitorFemale, entries: sum.entries + 1 }),
-      { male: 0, female: 0, altarMale: 0, altarFemale: 0, visitorMale: 0, visitorFemale: 0, entries: 0 },
+      (sum, row) => ({ male: sum.male + row.maleCount, female: sum.female + row.femaleCount, altarMale: sum.altarMale + row.altarCallMale, altarFemale: sum.altarFemale + row.altarCallFemale, entries: sum.entries + 1 }),
+      { male: 0, female: 0, altarMale: 0, altarFemale: 0, entries: 0 },
     );
     const peaks = computeHeadcountPeaks(allPeakRows);
     return NextResponse.json({ category, date: date || null, day: day || null, q: q || null, rows, totals, peaks });

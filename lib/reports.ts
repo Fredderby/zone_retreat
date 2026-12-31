@@ -76,6 +76,49 @@ export function computeDailyNonMembers(rows: { departmentUnit?: string | null; v
     .map(([date, total]) => ({ date, total }));
 }
 
+export type DailyNonMemberBreakdownRow = GroupCategoryCell & { date: string; byCategory: Record<HeadcountCategory, GroupCategoryCell> };
+export type DailyNonMemberBreakdown = {
+  days: DailyNonMemberBreakdownRow[];
+  totals: GroupCategoryCell;
+  byCategory: Record<HeadcountCategory, GroupCategoryCell>;
+  peakDay: string | null;
+};
+
+/** Daily verified non-member breakdown by gender and category. */
+export function computeDailyNonMembersBreakdown(rows: { departmentUnit?: string | null; category?: string | null; gender?: string | null; verifiedAt: Date | string | null }[]): DailyNonMemberBreakdown {
+  const byDate = new Map<string, { total: GroupCategoryCell; byCategory: Record<HeadcountCategory, GroupCategoryCell> }>();
+  const totals = emptyGroupCategoryCell();
+  const byCategory: Record<HeadcountCategory, GroupCategoryCell> = {
+    ADULT: emptyGroupCategoryCell(), YOUTH: emptyGroupCategoryCell(), CHILDREN: emptyGroupCategoryCell(), CAMPUS: emptyGroupCategoryCell(),
+  };
+
+  for (const row of rows) {
+    const day = dateKey(row.verifiedAt);
+    if (!day) continue;
+    let entry = byDate.get(day);
+    if (!entry) {
+      entry = { total: emptyGroupCategoryCell(), byCategory: {
+        ADULT: emptyGroupCategoryCell(), YOUTH: emptyGroupCategoryCell(), CHILDREN: emptyGroupCategoryCell(), CAMPUS: emptyGroupCategoryCell(),
+      } };
+      byDate.set(day, entry);
+    }
+    if (!isNonMemberRole(row.departmentUnit)) continue;
+    addGroupCategoryCell(entry.total, row.gender);
+    addGroupCategoryCell(totals, row.gender);
+    const category = normalizeReportCategory(row.category);
+    if (category) {
+      addGroupCategoryCell(entry.byCategory[category], row.gender);
+      addGroupCategoryCell(byCategory[category], row.gender);
+    }
+  }
+
+  const days: DailyNonMemberBreakdownRow[] = [...byDate.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, entry]) => ({ date, ...entry.total, byCategory: entry.byCategory }));
+  const peak = days.reduce<DailyNonMemberBreakdownRow | null>((best, day) => (!best || day.total > best.total ? day : best), null);
+  return { days, totals, byCategory, peakDay: peak && peak.total > 0 ? peak.date : null };
+}
+
 export type HeatmapCell = { total: number; male: number; female: number; other: number };
 export type VerificationHeatmapRow = { name: string; total: number; male: number; female: number; cells: Record<string, HeatmapCell> };
 export type VerificationHeatmap = { days: string[]; dayTotals: Record<string, HeatmapCell>; totals: HeatmapCell; groups: VerificationHeatmapRow[]; maxCell: number };
@@ -271,8 +314,6 @@ export type HeadcountEntryLike = {
   femaleCount: number;
   altarCallMale?: number;
   altarCallFemale?: number;
-  visitorMale?: number;
-  visitorFemale?: number;
   updatedAt?: Date | string | null;
 };
 
@@ -454,8 +495,6 @@ export type AltarCallCategoryTotals = { male: number; female: number; total: num
 export type AltarCallDay = { date: string; male: number; female: number; total: number };
 export type AltarCallBreakdown = AltarCallCategoryTotals & { byCategory: Record<HeadcountCategory, AltarCallCategoryTotals>; byDay: AltarCallDay[] };
 
-export type VisitorsBreakdown = AltarCallBreakdown;
-
 function computeMessageResponseBreakdown(entries: HeadcountEntryLike[], maleOf: (entry: HeadcountEntryLike) => number, femaleOf: (entry: HeadcountEntryLike) => number): AltarCallBreakdown {
   const byCategory: Record<HeadcountCategory, AltarCallCategoryTotals> = {
     ADULT: { male: 0, female: 0, total: 0 },
@@ -489,10 +528,6 @@ function computeMessageResponseBreakdown(entries: HeadcountEntryLike[], maleOf: 
 
 export function computeAltarCallBreakdown(entries: HeadcountEntryLike[]): AltarCallBreakdown {
   return computeMessageResponseBreakdown(entries, (entry) => entry.altarCallMale ?? 0, (entry) => entry.altarCallFemale ?? 0);
-}
-
-export function computeVisitorsBreakdown(entries: HeadcountEntryLike[]): VisitorsBreakdown {
-  return computeMessageResponseBreakdown(entries, (entry) => entry.visitorMale ?? 0, (entry) => entry.visitorFemale ?? 0);
 }
 
 export type AgeGroupStat = { name: string; count: number; percent: number };

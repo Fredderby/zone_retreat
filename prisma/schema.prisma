@@ -332,8 +332,6 @@ model HeadcountEntry {
   femaleCount       Int               @default(0)
   altarCallMale     Int               @default(0)
   altarCallFemale   Int               @default(0)
-  visitorMale       Int               @default(0)
-  visitorFemale     Int               @default(0)
   strikingTestimony String?           @db.VarChar(50)
   createdById       String?           @db.VarChar(64)
   updatedById       String?           @db.VarChar(64)

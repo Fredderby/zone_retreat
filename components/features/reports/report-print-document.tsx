@@ -10,6 +10,7 @@ import type {
   DailyCategoryVerification,
   DailyHeadcountGenderRow,
   DailyHighestHeadcount,
+  DailyNonMemberBreakdown,
   DailyNonMemberCount,
   DayVerification,
   GroupCategoryBreakdown,
@@ -21,7 +22,6 @@ import type {
   MembershipBreakdown,
   VerifiedSummary,
   VerificationHeatmap,
-  VisitorsBreakdown,
 } from "@/lib/reports";
 
 export type ReportPrintData = {
@@ -39,7 +39,7 @@ export type ReportPrintData = {
   dailyHighestHeadcount: DailyHighestHeadcount[];
   dailyNonMembers: DailyNonMemberCount[];
   altarCall: AltarCallBreakdown;
-  visitors: VisitorsBreakdown;
+  dailyNonMembersBreakdown: DailyNonMemberBreakdown;
   baptism: BaptismBreakdown;
   membership: MembershipBreakdown;
   ageGroups: AgeGroupStat[];
@@ -201,7 +201,7 @@ function GenderShareTile({ count, total, tone }: { count: number; total: number;
 }
 
 export function ReportPrintDocument({ report, date }: { report: ReportPrintData; date: string }) {
-  const { verified, dayVerified, heatmap, groupCategory, dailyCategoryVerification, dailyHeadcountGender, headcountDay, headcountRanges, altarCall, visitors, baptism, membership, ageGroups, registeredTotal, dailyHighestHeadcount, dailyNonMembers } = report;
+  const { verified, dayVerified, heatmap, groupCategory, dailyCategoryVerification, dailyHeadcountGender, headcountDay, headcountRanges, altarCall, dailyNonMembersBreakdown, baptism, membership, ageGroups, registeredTotal, dailyHighestHeadcount, dailyNonMembers } = report;
   const verifiedPct = share(verified.total, registeredTotal);
   const dailyVerified = heatmap.days.map((day) => {
     const cell = heatmap.dayTotals[day] ?? EMPTY_CELL;
@@ -219,15 +219,7 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
   const nonMemberDailyTotal = nonMemberDaily.reduce((sum, day) => sum + day.total, 0);
   const nonMemberDailyPeak = nonMemberDaily.reduce<typeof nonMemberDaily[number] | null>((best, day) => (!best || day.total > best.total ? day : best), null);
   const hasNonMemberDaily = nonMemberDailyTotal > 0;
-  const convertVisitorDays = [...new Set([...altarCall.byDay.map((d) => d.date), ...visitors.byDay.map((d) => d.date)])]
-    .sort()
-    .map((date) => ({
-      date,
-      converts: altarCall.byDay.find((d) => d.date === date) ?? { date, male: 0, female: 0, total: 0 },
-      visitors: visitors.byDay.find((d) => d.date === date) ?? { date, male: 0, female: 0, total: 0 },
-    }));
-  const peakConvertDay = altarCall.byDay.reduce<(typeof altarCall.byDay)[number] | null>((best, day) => (!best || day.total > best.total ? day : best), null);
-  const peakVisitorDay = visitors.byDay.reduce<(typeof visitors.byDay)[number] | null>((best, day) => (!best || day.total > best.total ? day : best), null);
+  const peakNonMemberDay = dailyNonMembersBreakdown.days.reduce<typeof dailyNonMembersBreakdown.days[number] | null>((best, day) => (!best || day.total > best.total ? day : best), null);
   const peakDailyVerificationDay = dailyCategoryVerification.days.reduce<typeof dailyCategoryVerification.days[number] | null>((best, day) => (!best || day.total > best.total ? day : best), null);
   const peakHeadcountGenderDay = dailyHeadcountGender.reduce<DailyHeadcountGenderRow | null>((best, day) => (!best || day.total > best.total ? day : best), null);
   const headcountGenderTotals = dailyHeadcountGender.reduce((totals, row) => {
@@ -284,7 +276,7 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
     {
       label: "Age & altar call",
       headline: topAgeGroup ? `${topAgeGroup.name} leads` : "Not yet recorded",
-      detail: `${topAgeGroup ? `${topAgeGroup.count.toLocaleString()} verified (${topAgeGroup.percent}%) · ` : ""}${altarCall.total > 0 ? `${altarCall.total.toLocaleString()} converts (${altarCall.male}M / ${altarCall.female}F)` : "No converts recorded"}${visitors.total > 0 ? ` · ${visitors.total.toLocaleString()} visitors (${visitors.male}M / ${visitors.female}F)` : ""}`,
+      detail: `${topAgeGroup ? `${topAgeGroup.count.toLocaleString()} verified (${topAgeGroup.percent}%) · ` : ""}${altarCall.total > 0 ? `${altarCall.total.toLocaleString()} altar call responses (${altarCall.male}M / ${altarCall.female}F)` : "Altar call responses not yet recorded"}`,
     },
   ];
 
@@ -724,13 +716,13 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
       {/* PAGE 5 */}
       <section className="report-sheet">
         <RunningHeader date={date} generatedAt={report.generatedAt} page={5} />
-        <PrintSectionTitle title="Converts & visitors" subtitle="Daily altar call responses and visitor counts by gender, with category breakdown" />
+        <PrintSectionTitle title="Daily non-member breakdown" subtitle="Verified Non-member attendees by day with gender and category splits" />
         <div className="mb-3 grid grid-cols-4 gap-2">
           {[
-            { label: "Total converts", value: altarCall.total, detail: `${altarCall.male}M / ${altarCall.female}F`, tone: "from-emerald-500 to-teal-600" },
-            { label: "Total visitors", value: visitors.total, detail: `${visitors.male}M / ${visitors.female}F`, tone: "from-sky-500 to-blue-600" },
-            { label: "Peak converts", value: peakConvertDay?.total ?? 0, detail: peakConvertDay ? formatShortDate(peakConvertDay.date) : "Not yet recorded", tone: "from-emerald-400 to-emerald-600" },
-            { label: "Peak visitors", value: peakVisitorDay?.total ?? 0, detail: peakVisitorDay ? formatShortDate(peakVisitorDay.date) : "Not yet recorded", tone: "from-blue-400 to-blue-600" },
+            { label: "Total non-members", value: dailyNonMembersBreakdown.totals.total, detail: `${share(dailyNonMembersBreakdown.totals.total, verified.total)}% of verified`, tone: "from-[#0b1f3a] to-[#1d4ed8]" },
+            { label: "Male", value: dailyNonMembersBreakdown.totals.male, detail: "Non-member men", tone: "from-sky-500 to-blue-600" },
+            { label: "Female", value: dailyNonMembersBreakdown.totals.female, detail: "Non-member women", tone: "from-rose-400 to-rose-500" },
+            { label: "Peak day", value: peakNonMemberDay?.total ?? 0, detail: peakNonMemberDay ? formatShortDate(peakNonMemberDay.date) : "Not yet recorded", tone: "from-emerald-500 to-teal-600" },
           ].map((item) => (
             <PrintCard key={item.label} className="p-2.5">
               <p className="text-[7px] font-bold uppercase tracking-[0.12em] text-slate-500">{item.label}</p>
@@ -739,48 +731,42 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
           ))}
         </div>
 
-        <PrintCard className="mb-3 flex min-h-0 flex-1 flex-col p-3">
+        <PrintCard className="flex min-h-0 flex-1 flex-col p-3">
           <div className="mb-2 flex items-start justify-between gap-2">
-            <div><h3 className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-800">Daily converts &amp; visitors matrix</h3><p className="mt-0.5 text-[8.5px] text-slate-500">Male and female responses recorded with each headcount message, summed by day.</p></div>
-            <div className="flex shrink-0 items-center gap-1.5 text-[8px] font-bold"><span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700">Converts</span><span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-700">Visitors</span></div>
+            <div><h3 className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-800">Daily non-member gender &amp; category matrix</h3><p className="mt-0.5 text-[8.5px] text-slate-500">Verified attendees with an explicit Non-member role, grouped by verification day.</p></div>
+            <div className="flex shrink-0 items-center gap-1.5 text-[8px] font-bold"><span className="inline-flex items-center gap-1 rounded-full border border-blue-100 bg-blue-50/70 px-2 py-0.5 text-blue-700"><span className="h-1.5 w-1.5 rounded-full bg-sky-500" aria-hidden="true" />Male {dailyNonMembersBreakdown.totals.male}</span><span className="inline-flex items-center gap-1 rounded-full border border-rose-100 bg-rose-50/70 px-2 py-0.5 text-rose-600"><span className="h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" />Female {dailyNonMembersBreakdown.totals.female}</span></div>
           </div>
-          {convertVisitorDays.length === 0 ? <div className="flex flex-1"><EmptyBlock message="No converts or visitors recorded yet." /></div> : (
+          {dailyNonMembersBreakdown.days.length === 0 ? <div className="flex flex-1"><EmptyBlock message="No verified attendees yet." /></div> : (
             <div className="min-h-0 flex-1">
-              <table className="h-full w-full table-fixed border-separate border-spacing-1" aria-label="Daily converts and visitors by gender matrix">
-                <colgroup><col className="w-[14%]" />{["cM", "cF", "cT", "vM", "vF", "vT"].map((key) => <col key={key} />)}</colgroup>
+              <table className="h-full w-full table-fixed border-separate border-spacing-1" aria-label="Daily non-member breakdown by gender and category matrix">
+                <colgroup><col className="w-[15%]" /><col /><col /><col className="w-[14%]" /><col className="w-[31%]" /></colgroup>
                 <thead>
                   <tr className="bg-[#0b1f3a] text-white">
                     <th scope="col" className="rounded-lg px-2 py-1.5 text-left text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">Day</th>
-                    <th scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-emerald-100">Conv. M</th>
-                    <th scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-emerald-100">Conv. F</th>
-                    <th scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-emerald-100">Conv. total</th>
-                    <th scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">Vis. M</th>
-                    <th scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">Vis. F</th>
-                    <th scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">Vis. total</th>
+                    <th scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">Male</th>
+                    <th scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">Female</th>
+                    <th scope="col" className="rounded-lg px-1 py-1.5 text-right text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">Total</th>
+                    <th scope="col" className="rounded-lg px-1.5 py-1.5 text-left text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">Category mix</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {convertVisitorDays.map((day) => (
+                  {dailyNonMembersBreakdown.days.map((day) => (
                     <tr key={day.date}>
-                      <th scope="row" className="rounded-lg border border-slate-200 bg-gradient-to-r from-white to-slate-50 px-2 py-1.5 text-left align-middle"><span className="block text-[9.5px] font-bold text-slate-900">{formatShortDate(day.date)}</span><span className="mt-0.5 block text-[7px] font-semibold text-slate-400">{formatLongDate(day.date).split(",")[0]}</span></th>
-                      <td className="rounded-lg border border-emerald-100 bg-emerald-50/50 px-1 py-1.5 text-center align-middle text-[12px] font-black tabular-nums text-sky-700">{day.converts.male}</td>
-                      <td className="rounded-lg border border-emerald-100 bg-emerald-50/50 px-1 py-1.5 text-center align-middle text-[12px] font-black tabular-nums text-rose-600">{day.converts.female}</td>
-                      <td className="rounded-lg bg-gradient-to-b from-[#065f46] to-[#0b1f3a] px-1 py-1.5 text-center align-middle text-[12px] font-black tabular-nums text-white">{day.converts.total}</td>
-                      <td className="rounded-lg border border-sky-100 bg-sky-50/50 px-1 py-1.5 text-center align-middle text-[12px] font-black tabular-nums text-sky-700">{day.visitors.male}</td>
-                      <td className="rounded-lg border border-sky-100 bg-sky-50/50 px-1 py-1.5 text-center align-middle text-[12px] font-black tabular-nums text-rose-600">{day.visitors.female}</td>
-                      <td className="rounded-lg bg-gradient-to-b from-[#0b1f3a] to-[#1d4ed8] px-1 py-1.5 text-center align-middle text-[12px] font-black tabular-nums text-white">{day.visitors.total}</td>
+                      <th scope="row" className="rounded-lg border border-slate-200 bg-gradient-to-r from-white to-slate-50 px-2 py-1 text-left align-middle"><span className="block text-[9.5px] font-bold text-slate-900">{formatShortDate(day.date)}</span><span className="mt-0.5 block text-[7px] font-semibold text-slate-500">{formatLongDate(day.date).split(",")[0]}</span></th>
+                      <td className="p-0 align-middle"><GenderShareTile count={day.male} total={day.total} tone="sky" /></td>
+                      <td className="p-0 align-middle"><GenderShareTile count={day.female} total={day.total} tone="rose" /></td>
+                      <td className="rounded-lg bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2 py-1 text-right align-middle text-white"><span className="block text-[12px] font-black leading-none tabular-nums">{day.total.toLocaleString()}</span><span className="mt-0.5 block text-[7px] font-bold tabular-nums text-sky-200">M{day.male} / F{day.female}</span></td>
+                      <td className="rounded-lg border border-slate-200 bg-slate-50/60 px-1.5 py-1 align-middle"><div className="grid grid-cols-4 gap-1">{CATEGORY_ORDER.map((key) => <div key={key} className="rounded-md border border-slate-200 bg-white px-1 py-0.5 text-center"><span className="block text-[6.5px] font-bold uppercase tracking-[0.04em] text-slate-400">{CATEGORY_LABEL[key]}</span><strong className="block text-[9px] font-black tabular-nums text-slate-900">{day.byCategory[key].total.toLocaleString()}</strong></div>)}</div></td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td className="rounded-lg bg-[#0b1f3a] px-2 py-1.5 text-left text-[7.5px] font-black uppercase tracking-[0.1em] text-sky-200">All days</td>
-                    <td className="rounded-lg bg-[#0b1f3a] px-1 py-1.5 text-center text-[12px] font-black tabular-nums text-sky-200">{altarCall.male}</td>
-                    <td className="rounded-lg bg-[#0b1f3a] px-1 py-1.5 text-center text-[12px] font-black tabular-nums text-rose-200">{altarCall.female}</td>
-                    <td className="rounded-lg bg-[#0b1f3a] px-1 py-1.5 text-center text-[12px] font-black tabular-nums text-white">{altarCall.total}</td>
-                    <td className="rounded-lg bg-[#0b1f3a] px-1 py-1.5 text-center text-[12px] font-black tabular-nums text-sky-200">{visitors.male}</td>
-                    <td className="rounded-lg bg-[#0b1f3a] px-1 py-1.5 text-center text-[12px] font-black tabular-nums text-rose-200">{visitors.female}</td>
-                    <td className="rounded-lg bg-[#0b1f3a] px-1 py-1.5 text-center text-[12px] font-black tabular-nums text-white">{visitors.total}</td>
+                    <td className="rounded-lg bg-gradient-to-r from-[#0b1f3a] to-[#143a67] px-2 py-1 text-left text-white"><span className="block text-[7.5px] font-bold uppercase tracking-[0.1em] text-sky-200">All days</span><span className="mt-0.5 block text-[7px] font-semibold text-sky-200/80">{dailyNonMembersBreakdown.days.length} day{dailyNonMembersBreakdown.days.length === 1 ? "" : "s"}</span></td>
+                    <td className="rounded-lg bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-1 py-1 text-center text-white"><span className="block text-[12px] font-black tabular-nums">{dailyNonMembersBreakdown.totals.male.toLocaleString()}</span><span className="mt-0.5 block text-[7px] font-semibold text-sky-200">male</span></td>
+                    <td className="rounded-lg bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-1 py-1 text-center text-white"><span className="block text-[12px] font-black tabular-nums">{dailyNonMembersBreakdown.totals.female.toLocaleString()}</span><span className="mt-0.5 block text-[7px] font-semibold text-sky-200">female</span></td>
+                    <td className="rounded-lg bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2 py-1 text-right text-white"><span className="block text-[13px] font-black tabular-nums">{dailyNonMembersBreakdown.totals.total.toLocaleString()}</span><span className="mt-0.5 block text-[7px] font-semibold text-sky-200">total</span></td>
+                    <td className="rounded-lg bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-1.5 py-1 text-white"><div className="grid grid-cols-4 gap-1">{CATEGORY_ORDER.map((key) => <div key={key} className="rounded-md bg-white/10 px-1 py-0.5 text-center"><span className="block text-[6.5px] font-bold uppercase text-sky-200">{CATEGORY_LABEL[key]}</span><strong className="block text-[9px] font-black tabular-nums">{dailyNonMembersBreakdown.byCategory[key].total.toLocaleString()}</strong></div>)}</div></td>
                   </tr>
                 </tfoot>
               </table>
@@ -788,25 +774,10 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
           )}
         </PrintCard>
 
-        <div className="grid grid-cols-2 gap-3">
-          {[
-            { title: "Converts by category", icon: Flame, breakdown: altarCall, tone: "text-emerald-600" },
-            { title: "Visitors by category", icon: UserPlus, breakdown: visitors, tone: "text-sky-600" },
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
-              <PrintCard key={item.title} className="p-3">
-                <div className="flex items-center justify-between gap-2"><h3 className="flex items-center gap-1.5 text-[9.5px] font-black uppercase tracking-[0.12em] text-slate-800"><Icon className={`h-3 w-3 ${item.tone}`} aria-hidden="true" />{item.title}</h3><span className="text-[8px] font-bold tabular-nums text-slate-500">{item.breakdown.total.toLocaleString()} total</span></div>
-                <div className="mt-2 grid grid-cols-2 gap-1.5">
-                  {CATEGORY_ORDER.map((key) => {
-                    const totals = item.breakdown.byCategory[key];
-                    return <div key={key} className="rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1.5"><p className="flex items-center justify-between text-[7.5px] font-bold uppercase tracking-[0.08em] text-slate-500">{CATEGORY_LABEL[key]}<span className="text-[9px] text-slate-900">{totals.total.toLocaleString()}</span></p><p className="mt-0.5 text-[7.5px] font-medium text-slate-500">M <strong className="text-blue-700">{totals.male}</strong> · F <strong className="text-rose-600">{totals.female}</strong></p></div>;
-                  })}
-                </div>
-              </PrintCard>
-            );
-          })}
-        </div>
+        <PrintCard className="mt-3 flex items-start gap-2 p-3 text-[8px] leading-relaxed text-slate-500">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-sky-50 text-sky-600" aria-hidden="true"><ShieldCheck className="h-3.5 w-3.5" /></span>
+          <p>Membership definition: every department/role counts as a Member except an explicit Non-member entry (including spacing or hyphen variants). Non-member figures reflect currently verified records only; reversals are removed immediately.</p>
+        </PrintCard>
         <SheetFooter page={5} />
       </section>
 

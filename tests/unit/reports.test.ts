@@ -10,8 +10,8 @@ import {
   computeDayVerification,
   computeHeadcountRanges,
   computeMembershipBreakdown,
+  computeDailyNonMembersBreakdown,
   computeVerifiedSummary,
-  computeVisitorsBreakdown,
   selectDailyHeadcountEntries,
   buildGroupCategoryBreakdown,
   buildVerificationHeatmap,
@@ -279,21 +279,21 @@ describe("altar call breakdown", () => {
   });
 });
 
-describe("visitors breakdown", () => {
-  const base = { session: "S", message: "M", dayLabel: "Day 1", updatedAt: "2026-12-25T10:00:00.000Z" };
-  it("totals daily visitor male and female counts like altar calls without double counting repeated messages", () => {
-    const breakdown = computeVisitorsBreakdown([
-      { ...base, id: "a", category: "ADULT", date: "2026-12-24", messageNumber: "Msg 1", maleCount: 50, femaleCount: 40, visitorMale: 2, visitorFemale: 1 },
-      { ...base, id: "b", category: "CAMPUS", date: "2026-12-25", messageNumber: "Msg 5", maleCount: 10, femaleCount: 5, visitorMale: 1, visitorFemale: 3 },
-      { ...base, id: "c", category: "CAMPUS", date: "2026-12-25", messageNumber: "Msg 5", maleCount: 12, femaleCount: 8, visitorMale: 4, visitorFemale: 5 },
+describe("daily non-member breakdown", () => {
+  it("splits daily non-member verified counts by gender and category", () => {
+    const breakdown = computeDailyNonMembersBreakdown([
+      { departmentUnit: "Non-Member", category: "Adult", gender: "MALE", verifiedAt: "2026-12-24T09:00:00.000Z" },
+      { departmentUnit: "Non - Member", category: "Adult", gender: "FEMALE", verifiedAt: "2026-12-24T10:00:00.000Z" },
+      { departmentUnit: "Member", category: "Youth", gender: "MALE", verifiedAt: "2026-12-25T09:00:00.000Z" },
+      { departmentUnit: "Non-Member", category: "Youth", gender: "FEMALE", verifiedAt: "2026-12-25T11:00:00.000Z" },
     ]);
-    expect(breakdown).toMatchObject({ male: 6, female: 6, total: 12 });
-    expect(breakdown.byCategory.ADULT).toEqual({ male: 2, female: 1, total: 3 });
-    expect(breakdown.byCategory.CAMPUS).toEqual({ male: 4, female: 5, total: 9 });
-    expect(breakdown.byDay).toEqual([
-      { date: "2026-12-24", male: 2, female: 1, total: 3 },
-      { date: "2026-12-25", male: 4, female: 5, total: 9 },
-    ]);
+    expect(breakdown.days.map((d) => d.date)).toEqual(["2026-12-24", "2026-12-25"]);
+    expect(breakdown.days[0]).toMatchObject({ total: 2, male: 1, female: 1 });
+    expect(breakdown.days[0]?.byCategory.ADULT).toEqual({ total: 2, male: 1, female: 1, other: 0 });
+    expect(breakdown.days[1]).toMatchObject({ total: 1, male: 0, female: 1 });
+    expect(breakdown.totals).toEqual({ total: 3, male: 1, female: 2, other: 0 });
+    expect(breakdown.byCategory.YOUTH).toEqual({ total: 1, male: 0, female: 1, other: 0 });
+    expect(breakdown.peakDay).toBe("2026-12-24");
   });
 });
 
