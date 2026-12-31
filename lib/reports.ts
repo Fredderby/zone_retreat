@@ -191,6 +191,74 @@ export function buildGroupCategoryBreakdown(rows: { group?: string | null; categ
   return { groups, totals, byCategory, uncategorized, maxCell };
 }
 
+export type DailyCategoryVerificationDay = GroupCategoryCell & { date: string; byCategory: Record<HeadcountCategory, GroupCategoryCell> };
+export type DailyCategoryVerification = {
+  days: DailyCategoryVerificationDay[];
+  byCategory: Record<HeadcountCategory, GroupCategoryCell>;
+  totals: GroupCategoryCell;
+  maxCell: number;
+};
+
+/** Verified gender breakdown by day and category for the daily verification matrix. */
+export function computeDailyCategoryVerification(rows: { category?: string | null; gender?: string | null; verifiedAt: Date | string | null }[]): DailyCategoryVerification {
+  const byDate = new Map<string, { total: GroupCategoryCell; byCategory: Record<HeadcountCategory, GroupCategoryCell> }>();
+  const byCategory: Record<HeadcountCategory, GroupCategoryCell> = {
+    ADULT: emptyGroupCategoryCell(), YOUTH: emptyGroupCategoryCell(), CHILDREN: emptyGroupCategoryCell(), CAMPUS: emptyGroupCategoryCell(),
+  };
+  const totals = emptyGroupCategoryCell();
+  let maxCell = 0;
+
+  for (const row of rows) {
+    const day = dateKey(row.verifiedAt);
+    if (!day) continue;
+    let entry = byDate.get(day);
+    if (!entry) {
+      entry = { total: emptyGroupCategoryCell(), byCategory: {
+        ADULT: emptyGroupCategoryCell(), YOUTH: emptyGroupCategoryCell(), CHILDREN: emptyGroupCategoryCell(), CAMPUS: emptyGroupCategoryCell(),
+      } };
+      byDate.set(day, entry);
+    }
+    addGroupCategoryCell(entry.total, row.gender);
+    addGroupCategoryCell(totals, row.gender);
+    const category = normalizeReportCategory(row.category);
+    if (category) {
+      addGroupCategoryCell(entry.byCategory[category], row.gender);
+      addGroupCategoryCell(byCategory[category], row.gender);
+      maxCell = Math.max(maxCell, entry.byCategory[category].total);
+    }
+  }
+
+  const days: DailyCategoryVerificationDay[] = [...byDate.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, entry]) => ({ date, ...entry.total, byCategory: entry.byCategory }));
+  return { days, byCategory, totals, maxCell };
+}
+
+export type DailyHeadcountGenderRow = {
+  date: string;
+  dayLabel: string;
+  male: number;
+  female: number;
+  total: number;
+  byCategory: Record<HeadcountCategory, { male: number; female: number; total: number }>;
+};
+
+/** Daily headcount gender totals built from each category's highest message per day. */
+export function computeDailyHeadcountGender(entries: HeadcountEntryLike[]): DailyHeadcountGenderRow[] {
+  return computeDailyHighestHeadcount(entries).map((day) => {
+    let male = 0;
+    let female = 0;
+    const byCategory: DailyHeadcountGenderRow["byCategory"] = { ADULT: { male: 0, female: 0, total: 0 }, YOUTH: { male: 0, female: 0, total: 0 }, CHILDREN: { male: 0, female: 0, total: 0 }, CAMPUS: { male: 0, female: 0, total: 0 } };
+    for (const category of REPORT_CATEGORIES) {
+      const peak = day.byCategory[category];
+      byCategory[category] = { male: peak.male, female: peak.female, total: peak.total };
+      male += peak.male;
+      female += peak.female;
+    }
+    return { date: day.date, dayLabel: day.dayLabel, male, female, total: day.total, byCategory };
+  });
+}
+
 export type HeadcountEntryLike = {
   id?: string;
   category: HeadcountCategory | string;

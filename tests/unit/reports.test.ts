@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   computeAgeGroupBreakdown,
   computeAltarCallBreakdown,
+  computeDailyCategoryVerification,
+  computeDailyHeadcountGender,
   computeDailyHighestHeadcount,
   computeDailyNonMembers,
   computeDayHeadcount,
@@ -186,6 +188,36 @@ describe("headcount ranges", () => {
     const categoryMaxTotal = REPORT_CATEGORIES.reduce((sum, key) => sum + (ranges[key]?.max ?? 0), 0);
     const dailyHighest = computeDailyHighestHeadcount(entries)[0]?.total;
     expect(categoryMaxTotal).toBe(dailyHighest);
+  });
+});
+
+describe("daily matrix datasets", () => {
+  it("builds daily verification counts by category and gender", () => {
+    const result = computeDailyCategoryVerification([
+      { category: "Adult", gender: "MALE", verifiedAt: "2026-12-24T09:00:00.000Z" },
+      { category: "Adult", gender: "FEMALE", verifiedAt: "2026-12-24T10:00:00.000Z" },
+      { category: "Youth", gender: "FEMALE", verifiedAt: "2026-12-24T11:00:00.000Z" },
+      { category: "Campus", gender: "MALE", verifiedAt: "2026-12-25T09:00:00.000Z" },
+    ]);
+    expect(result.days.map((d) => d.date)).toEqual(["2026-12-24", "2026-12-25"]);
+    expect(result.days[0]?.byCategory.ADULT).toEqual({ total: 2, male: 1, female: 1, other: 0 });
+    expect(result.days[0]?.byCategory.YOUTH).toEqual({ total: 1, male: 0, female: 1, other: 0 });
+    expect(result.days[1]?.byCategory.CAMPUS).toEqual({ total: 1, male: 1, female: 0, other: 0 });
+    expect(result.byCategory.ADULT).toEqual({ total: 2, male: 1, female: 1, other: 0 });
+    expect(result.totals).toEqual({ total: 4, male: 2, female: 2, other: 0 });
+    expect(result.maxCell).toBe(2);
+  });
+
+  it("builds daily headcount gender totals from each category's highest message", () => {
+    const base = { session: "S", message: "M", dayLabel: "Day 1", updatedAt: "2026-12-25T10:00:00.000Z" };
+    const rows = computeDailyHeadcountGender([
+      { ...base, id: "a1", category: "ADULT", date: "2026-12-25", messageNumber: "Msg 1", maleCount: 80, femaleCount: 70 },
+      { ...base, id: "a2", category: "ADULT", date: "2026-12-25", messageNumber: "Msg 2", maleCount: 10, femaleCount: 10 },
+      { ...base, id: "y1", category: "YOUTH", date: "2026-12-25", messageNumber: "Msg 1", maleCount: 20, femaleCount: 20 },
+      { ...base, id: "c1", category: "CAMPUS", date: "2026-12-25", messageNumber: "Msg 1", maleCount: 12, femaleCount: 8 },
+    ]);
+    expect(rows[0]).toMatchObject({ date: "2026-12-25", male: 112, female: 98, total: 210 });
+    expect(rows[0]?.byCategory.ADULT).toEqual({ male: 80, female: 70, total: 150 });
   });
 });
 

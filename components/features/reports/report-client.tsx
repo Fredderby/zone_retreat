@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Cell, Label, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BadgeCheck, BarChart3, CalendarCheck, CalendarDays, Clock3, Download, Droplets, FileText, Flame, LayoutGrid, LoaderCircle, ShieldCheck, TrendingDown, TrendingUp, User, UserCheck, Users } from "lucide-react";
 import { HEADCOUNT_CATEGORIES, type HeadcountCategory } from "@/lib/headcount-data";
-import type { AgeGroupStat, AltarCallBreakdown, BaptismBreakdown, DailyHighestHeadcount, DailyNonMemberCount, DayVerification, GroupCategoryBreakdown, GroupCategoryCell, HeadcountDay, HeadcountRange, HeadcountRanges, HeatmapCell, MembershipBreakdown, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
+import type { AgeGroupStat, AltarCallBreakdown, BaptismBreakdown, DailyCategoryVerification, DailyHeadcountGenderRow, DailyHighestHeadcount, DailyNonMemberCount, DayVerification, GroupCategoryBreakdown, GroupCategoryCell, HeadcountDay, HeadcountRange, HeadcountRanges, HeatmapCell, MembershipBreakdown, VerifiedSummary, VerificationHeatmap } from "@/lib/reports";
 import { REPORT_CATEGORIES } from "@/lib/reports";
 import { ReportPrintDocument } from "@/components/features/reports/report-print-document";
 
@@ -20,6 +20,8 @@ type ReportData = {
   dayVerified: DayVerification;
   heatmap: VerificationHeatmap;
   groupCategory: GroupCategoryBreakdown;
+  dailyCategoryVerification: DailyCategoryVerification;
+  dailyHeadcountGender: DailyHeadcountGenderRow[];
   headcountDay: HeadcountDay;
   headcountRanges: HeadcountRanges;
   dailyHighestHeadcount: DailyHighestHeadcount[];
@@ -125,6 +127,17 @@ function GroupCategoryTile({ cell, max, compact = false }: { cell: GroupCategory
           </span>
         </>
       ) : <span className="text-[13px] font-medium text-slate-300">·</span>}
+    </div>
+  );
+}
+
+function GenderShareTile({ count, total, tone }: { count: number; total: number; tone: "sky" | "rose" }) {
+  const pct = share(count, total);
+  return (
+    <div className={`flex min-h-[64px] flex-col items-center justify-center rounded-xl border px-2 py-2 text-center ${tone === "sky" ? "border-blue-100 bg-gradient-to-b from-blue-50/80 to-white" : "border-rose-100 bg-gradient-to-b from-rose-50/80 to-white"}`}>
+      <span className={`text-[17px] font-black leading-none tabular-nums ${tone === "sky" ? "text-sky-700" : "text-rose-600"}`}>{count.toLocaleString()}</span>
+      <span className="mt-1 text-[8.5px] font-bold tabular-nums text-slate-500">{pct}% of day</span>
+      <div className="mt-1.5 h-1.5 w-full max-w-[58px] overflow-hidden rounded-full bg-slate-200/80" aria-hidden="true"><div className={`h-full rounded-full ${tone === "sky" ? "bg-gradient-to-r from-sky-400 to-blue-600" : "bg-gradient-to-r from-rose-400 to-rose-500"}`} style={{ width: `${pct}%` }} /></div>
     </div>
   );
 }
@@ -343,13 +356,30 @@ export function ReportClient() {
   const emptyHeat: HeatmapCell = { total: 0, male: 0, female: 0, other: 0 };
   const heatmap: VerificationHeatmap = report?.heatmap ?? { days: [], dayTotals: {}, totals: emptyHeat, groups: [], maxCell: 0 };
   const zeroGroupCell: GroupCategoryCell = { total: 0, male: 0, female: 0, other: 0 };
+  const zeroCategoryMap: Record<HeadcountCategory, GroupCategoryCell> = { ADULT: zeroGroupCell, YOUTH: zeroGroupCell, CHILDREN: zeroGroupCell, CAMPUS: zeroGroupCell };
   const groupCategory: GroupCategoryBreakdown = report?.groupCategory ?? {
     groups: [],
     totals: zeroGroupCell,
-    byCategory: { ADULT: zeroGroupCell, YOUTH: zeroGroupCell, CHILDREN: zeroGroupCell, CAMPUS: zeroGroupCell },
+    byCategory: zeroCategoryMap,
     uncategorized: 0,
     maxCell: 0,
   };
+  const dailyCategoryVerification: DailyCategoryVerification = report?.dailyCategoryVerification ?? {
+    days: [],
+    byCategory: zeroCategoryMap,
+    totals: zeroGroupCell,
+    maxCell: 0,
+  };
+  const dailyHeadcountGender = report?.dailyHeadcountGender ?? [];
+  const headcountGenderTotals = dailyHeadcountGender.reduce((totals, row) => {
+    totals.male += row.male;
+    totals.female += row.female;
+    totals.total += row.total;
+    for (const key of REPORT_CATEGORIES) totals.byCategory[key] += row.byCategory[key].total;
+    return totals;
+  }, { male: 0, female: 0, total: 0, byCategory: { ADULT: 0, YOUTH: 0, CHILDREN: 0, CAMPUS: 0 } as Record<HeadcountCategory, number> });
+  const peakDailyVerificationDay = dailyCategoryVerification.days.reduce<typeof dailyCategoryVerification.days[number] | null>((best, day) => (!best || day.total > best.total ? day : best), null);
+  const peakHeadcountGenderDay = dailyHeadcountGender.reduce<DailyHeadcountGenderRow | null>((best, day) => (!best || day.total > best.total ? day : best), null);
   const zeroHeadcountCategory = { male: 0, female: 0, total: 0 };
   const headcountDay: HeadcountDay = report?.headcountDay ?? { date: effectiveDate, total: 0, male: 0, female: 0, byCategory: { ADULT: zeroHeadcountCategory, YOUTH: zeroHeadcountCategory, CHILDREN: zeroHeadcountCategory, CAMPUS: zeroHeadcountCategory } };
   const ageGroups = report?.ageGroups ?? [];
@@ -871,6 +901,134 @@ export function ReportClient() {
               </>
             )}
             {groupCategory.uncategorized > 0 && <p className="mt-3 text-[10px] leading-relaxed text-slate-400">Group and overall totals include {groupCategory.uncategorized.toLocaleString()} verified record{groupCategory.uncategorized === 1 ? "" : "s"} with a category outside Adult, Youth, Children and Campus.</p>}
+          </section>
+
+          <section aria-labelledby="report-matrices-heading" className="space-y-4">
+            <SectionHeading id="report-matrices-heading" icon={LayoutGrid} title="Daily matrices" hint="Daily verification by category and daily headcount by gender, with premium split visuals" />
+
+            <ReportCard
+              id="report-daily-category-matrix-heading"
+              icon={CalendarCheck}
+              title="Daily verification by category"
+              subtitle="Verified attendees by day across Adult, Youth, Children and Campus, with male and female splits."
+              badge={peakDailyVerificationDay && peakDailyVerificationDay.total > 0 ? <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">Peak {peakDailyVerificationDay.total.toLocaleString()} · {formatShortDate(peakDailyVerificationDay.date)}</span> : undefined}
+            >
+              {dailyCategoryVerification.days.length === 0 ? (
+                <EmptyPanel message="No verified attendees yet. The daily category matrix will appear once verifications are recorded." />
+              ) : (
+                <>
+                  <div className="hidden sm:block">
+                    <table className="w-full table-fixed border-separate border-spacing-1.5 text-[11px]" aria-label="Daily verification by category and gender">
+                      <colgroup><col className="w-[16%]" />{REPORT_CATEGORIES.map((key) => <col key={key} />)}<col className="w-[15%]" /></colgroup>
+                      <thead>
+                        <tr className="bg-[#0b1f3a] text-white">
+                          <th scope="col" className="rounded-xl px-3 py-2 text-left text-[9px] font-black uppercase tracking-[0.14em] text-sky-100">Day</th>
+                          {REPORT_CATEGORIES.map((key) => <th key={key} scope="col" className="rounded-xl px-2 py-2 text-center text-[9px] font-black uppercase tracking-[0.14em] text-sky-100">{categoryLabel(key)}</th>)}
+                          <th scope="col" className="rounded-xl px-2 py-2 text-right text-[9px] font-black uppercase tracking-[0.14em] text-sky-100">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dailyCategoryVerification.days.map((day) => (
+                          <tr key={day.date}>
+                            <th scope="row" className="rounded-xl border border-slate-200 bg-gradient-to-r from-white to-slate-50 px-3 py-2 text-left align-middle">
+                              <span className="block text-[12px] font-bold text-slate-900">{formatShortDate(day.date)}</span>
+                              <span className="mt-0.5 flex gap-2 text-[9px] font-bold tabular-nums text-slate-500"><span className="text-sky-700">M {day.male}</span><span className="text-rose-600">F {day.female}</span></span>
+                            </th>
+                            {REPORT_CATEGORIES.map((key) => <td key={key} className="p-0 align-middle"><GroupCategoryTile cell={day.byCategory[key]} max={dailyCategoryVerification.maxCell} compact /></td>)}
+                            <td className="rounded-xl bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2.5 py-2 text-right align-middle text-white"><span className="block text-[15px] font-black leading-none tabular-nums">{day.total.toLocaleString()}</span><span className="mt-1 block text-[8px] font-bold tabular-nums text-sky-200">M{day.male} / F{day.female}</span></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <td className="rounded-xl bg-gradient-to-r from-[#0b1f3a] to-[#143a67] px-3 py-2 text-left text-white"><span className="block text-[9px] font-black uppercase tracking-[0.14em] text-sky-200">All days</span><span className="mt-0.5 flex gap-2 text-[8.5px] font-bold tabular-nums text-white/85"><span className="text-sky-200">M {dailyCategoryVerification.totals.male}</span><span className="text-rose-200">F {dailyCategoryVerification.totals.female}</span></span></td>
+                          {REPORT_CATEGORIES.map((key) => {
+                            const cell = dailyCategoryVerification.byCategory[key];
+                            return <td key={key} className="rounded-xl bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2 py-2 text-center text-white"><span className="block text-[14px] font-black leading-none tabular-nums">{cell.total.toLocaleString()}</span><span className="mt-1 block text-[8px] font-bold tabular-nums text-sky-200">M{cell.male} / F{cell.female}</span></td>;
+                          })}
+                          <td className="rounded-xl bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2.5 py-2 text-right text-white"><span className="block text-[16px] font-black leading-none tabular-nums">{dailyCategoryVerification.totals.total.toLocaleString()}</span><span className="mt-1 block text-[8px] font-semibold text-sky-200">verified</span></td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  <div className="space-y-2.5 sm:hidden" aria-label="Daily verification by category and gender cards">
+                    {dailyCategoryVerification.days.map((day) => (
+                      <div key={day.date} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                        <div className="flex items-center justify-between gap-2"><span className="text-[12px] font-bold text-slate-900">{formatShortDate(day.date)}</span><span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[10px] font-black tabular-nums text-white">{day.total.toLocaleString()} verified</span></div>
+                        <div className="mt-2 grid grid-cols-2 gap-1.5">{REPORT_CATEGORIES.map((key) => <div key={key} className="rounded-xl border border-slate-100 bg-slate-50/70 p-1.5"><p className="mb-1 text-[8px] font-bold uppercase tracking-[0.1em] text-slate-500">{categoryLabel(key)}</p><GroupCategoryTile cell={day.byCategory[key]} max={dailyCategoryVerification.maxCell} compact /></div>)}</div>
+                        <div className="mt-2 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[9px] font-bold tabular-nums text-slate-600"><span>Male <strong className="text-sky-700">{day.male}</strong></span><span>Female <strong className="text-rose-600">{day.female}</strong></span></div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </ReportCard>
+
+            <ReportCard
+              id="report-daily-headcount-gender-heading"
+              icon={Users}
+              title="Daily headcount by gender"
+              subtitle="Highest message per category each day, summed into daily male and female headcount totals."
+              badge={peakHeadcountGenderDay && peakHeadcountGenderDay.total > 0 ? <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">Peak {peakHeadcountGenderDay.total.toLocaleString()} · {peakHeadcountGenderDay.dayLabel}</span> : undefined}
+            >
+              {dailyHeadcountGender.length === 0 ? (
+                <EmptyPanel message="No headcount entries yet. The daily gender matrix will appear once attendance is recorded." />
+              ) : (
+                <>
+                  <div className="hidden sm:block">
+                    <table className="w-full table-fixed border-separate border-spacing-1.5 text-[11px]" aria-label="Daily headcount by gender and category">
+                      <colgroup><col className="w-[16%]" /><col /><col /><col className="w-[15%]" /><col className="w-[31%]" /></colgroup>
+                      <thead>
+                        <tr className="bg-[#0b1f3a] text-white">
+                          <th scope="col" className="rounded-xl px-3 py-2 text-left text-[9px] font-black uppercase tracking-[0.14em] text-sky-100">Day</th>
+                          <th scope="col" className="rounded-xl px-2 py-2 text-center text-[9px] font-black uppercase tracking-[0.14em] text-sky-100">Male</th>
+                          <th scope="col" className="rounded-xl px-2 py-2 text-center text-[9px] font-black uppercase tracking-[0.14em] text-sky-100">Female</th>
+                          <th scope="col" className="rounded-xl px-2 py-2 text-right text-[9px] font-black uppercase tracking-[0.14em] text-sky-100">Total</th>
+                          <th scope="col" className="rounded-xl px-2 py-2 text-left text-[9px] font-black uppercase tracking-[0.14em] text-sky-100">Category mix</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dailyHeadcountGender.map((day) => (
+                          <tr key={day.date}>
+                            <th scope="row" className="rounded-xl border border-slate-200 bg-gradient-to-r from-white to-slate-50 px-3 py-2 text-left align-middle">
+                              <span className="block text-[12px] font-bold text-slate-900">{day.dayLabel}</span>
+                              <span className="mt-0.5 block text-[9px] font-semibold text-slate-500">{formatShortDate(day.date)}</span>
+                            </th>
+                            <td className="p-0 align-middle"><GenderShareTile count={day.male} total={day.total} tone="sky" /></td>
+                            <td className="p-0 align-middle"><GenderShareTile count={day.female} total={day.total} tone="rose" /></td>
+                            <td className="rounded-xl bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2.5 py-2 text-right align-middle text-white"><span className="block text-[15px] font-black leading-none tabular-nums">{day.total.toLocaleString()}</span><span className="mt-1 block text-[8px] font-bold tabular-nums text-sky-200">M{day.male} / F{day.female}</span></td>
+                            <td className="rounded-xl border border-slate-200 bg-slate-50/60 px-2 py-1.5 align-middle">
+                              <div className="grid grid-cols-4 gap-1.5">
+                                {REPORT_CATEGORIES.map((key) => <div key={key} className="rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-center"><span className="block text-[7.5px] font-bold uppercase tracking-[0.06em] text-slate-400">{categoryLabel(key)}</span><strong className="block text-[10px] font-black tabular-nums text-slate-900">{day.byCategory[key].total.toLocaleString()}</strong></div>)}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <td className="rounded-xl bg-gradient-to-r from-[#0b1f3a] to-[#143a67] px-3 py-2 text-left text-white"><span className="block text-[9px] font-black uppercase tracking-[0.12em] text-sky-200">Daily peaks</span><span className="mt-0.5 block text-[8px] font-semibold text-sky-200/80">{dailyHeadcountGender.length} day{dailyHeadcountGender.length === 1 ? "" : "s"}</span></td>
+                          <td className="rounded-xl bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2 py-2 text-center text-white"><span className="block text-[14px] font-black tabular-nums">{headcountGenderTotals.male.toLocaleString()}</span><span className="mt-0.5 block text-[8px] font-semibold text-sky-200">male</span></td>
+                          <td className="rounded-xl bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2 py-2 text-center text-white"><span className="block text-[14px] font-black tabular-nums">{headcountGenderTotals.female.toLocaleString()}</span><span className="mt-0.5 block text-[8px] font-semibold text-sky-200">female</span></td>
+                          <td className="rounded-xl bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2.5 py-2 text-right text-white"><span className="block text-[16px] font-black tabular-nums">{headcountGenderTotals.total.toLocaleString()}</span><span className="mt-0.5 block text-[8px] font-semibold text-sky-200">total</span></td>
+                          <td className="rounded-xl bg-gradient-to-b from-[#0b1f3a] to-[#143a67] px-2 py-1.5 text-white"><div className="grid grid-cols-4 gap-1.5">{REPORT_CATEGORIES.map((key) => <div key={key} className="rounded-lg bg-white/10 px-1.5 py-1 text-center"><span className="block text-[7.5px] font-bold uppercase tracking-[0.06em] text-sky-200">{categoryLabel(key)}</span><strong className="block text-[10px] font-black tabular-nums">{headcountGenderTotals.byCategory[key].toLocaleString()}</strong></div>)}</div></td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  <div className="space-y-2.5 sm:hidden" aria-label="Daily headcount by gender cards">
+                    {dailyHeadcountGender.map((day) => (
+                      <div key={day.date} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                        <div className="flex items-center justify-between gap-2"><span className="text-[12px] font-bold text-slate-900">{day.dayLabel} · {formatShortDate(day.date)}</span><span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[10px] font-black tabular-nums text-white">{day.total.toLocaleString()}</span></div>
+                        <div className="mt-2 grid grid-cols-2 gap-1.5"><GenderShareTile count={day.male} total={day.total} tone="sky" /><GenderShareTile count={day.female} total={day.total} tone="rose" /></div>
+                        <div className="mt-2 grid grid-cols-4 gap-1">{REPORT_CATEGORIES.map((key) => <div key={key} className="rounded-lg border border-slate-200 bg-slate-50 px-1 py-1 text-center"><span className="block text-[7px] font-bold uppercase text-slate-400">{categoryLabel(key)}</span><strong className="text-[10px] font-black tabular-nums text-slate-900">{day.byCategory[key].total}</strong></div>)}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] leading-relaxed text-slate-400">Each day keeps the highest message headcount per category (repeated message numbers counted once), then sums categories — matching the Highest daily headcount chart.</p>
+                </>
+              )}
+            </ReportCard>
           </section>
 
           <section aria-labelledby="report-charts-heading" className="space-y-3">
