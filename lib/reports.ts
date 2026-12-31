@@ -271,6 +271,8 @@ export type HeadcountEntryLike = {
   femaleCount: number;
   altarCallMale?: number;
   altarCallFemale?: number;
+  visitorMale?: number;
+  visitorFemale?: number;
   updatedAt?: Date | string | null;
 };
 
@@ -452,7 +454,9 @@ export type AltarCallCategoryTotals = { male: number; female: number; total: num
 export type AltarCallDay = { date: string; male: number; female: number; total: number };
 export type AltarCallBreakdown = AltarCallCategoryTotals & { byCategory: Record<HeadcountCategory, AltarCallCategoryTotals>; byDay: AltarCallDay[] };
 
-export function computeAltarCallBreakdown(entries: HeadcountEntryLike[]): AltarCallBreakdown {
+export type VisitorsBreakdown = AltarCallBreakdown;
+
+function computeMessageResponseBreakdown(entries: HeadcountEntryLike[], maleOf: (entry: HeadcountEntryLike) => number, femaleOf: (entry: HeadcountEntryLike) => number): AltarCallBreakdown {
   const byCategory: Record<HeadcountCategory, AltarCallCategoryTotals> = {
     ADULT: { male: 0, female: 0, total: 0 },
     YOUTH: { male: 0, female: 0, total: 0 },
@@ -462,8 +466,8 @@ export function computeAltarCallBreakdown(entries: HeadcountEntryLike[]): AltarC
   const total: AltarCallCategoryTotals = { male: 0, female: 0, total: 0 };
   const byDay = new Map<string, AltarCallDay>();
   for (const entry of selectDailyHeadcountEntries(entries)) {
-    const male = entry.altarCallMale ?? 0;
-    const female = entry.altarCallFemale ?? 0;
+    const male = maleOf(entry);
+    const female = femaleOf(entry);
     const category = normalizeReportCategory(String(entry.category));
     total.male += male;
     total.female += female;
@@ -481,6 +485,14 @@ export function computeAltarCallBreakdown(entries: HeadcountEntryLike[]): AltarC
     byDay.set(entry.date, day);
   }
   return { ...total, byCategory, byDay: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)) };
+}
+
+export function computeAltarCallBreakdown(entries: HeadcountEntryLike[]): AltarCallBreakdown {
+  return computeMessageResponseBreakdown(entries, (entry) => entry.altarCallMale ?? 0, (entry) => entry.altarCallFemale ?? 0);
+}
+
+export function computeVisitorsBreakdown(entries: HeadcountEntryLike[]): VisitorsBreakdown {
+  return computeMessageResponseBreakdown(entries, (entry) => entry.visitorMale ?? 0, (entry) => entry.visitorFemale ?? 0);
 }
 
 export type AgeGroupStat = { name: string; count: number; percent: number };

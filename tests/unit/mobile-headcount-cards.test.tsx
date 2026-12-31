@@ -15,6 +15,8 @@ const row = {
   femaleCount: 90,
   altarCallMale: 12,
   altarCallFemale: 9,
+  visitorMale: 8,
+  visitorFemale: 3,
   strikingTestimony: "A powerful healing",
 };
 
@@ -34,6 +36,9 @@ describe("HeadcountCards", () => {
     expect(screen.getByText("12")).toBeTruthy();
     expect(screen.getByText("9")).toBeTruthy();
     expect(screen.getByText("21")).toBeTruthy();
+    expect(screen.getByText("8")).toBeTruthy();
+    expect(screen.getByText("3")).toBeTruthy();
+    expect(screen.getByText("11")).toBeTruthy();
     expect(screen.getByText("A powerful healing")).toBeTruthy();
   });
 

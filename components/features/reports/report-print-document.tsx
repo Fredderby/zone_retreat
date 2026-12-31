@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Label, LabelList, Pie, PieChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
-import { BadgeCheck, BarChart3, CalendarCheck, Droplets, Flame, ShieldCheck, TrendingDown, TrendingUp, UserCheck, Users } from "lucide-react";
+import { BadgeCheck, BarChart3, CalendarCheck, Droplets, Flame, ShieldCheck, TrendingDown, TrendingUp, UserCheck, UserPlus, Users } from "lucide-react";
 import type {
   AgeGroupStat,
   AltarCallBreakdown,
@@ -21,6 +21,7 @@ import type {
   MembershipBreakdown,
   VerifiedSummary,
   VerificationHeatmap,
+  VisitorsBreakdown,
 } from "@/lib/reports";
 
 export type ReportPrintData = {
@@ -38,13 +39,14 @@ export type ReportPrintData = {
   dailyHighestHeadcount: DailyHighestHeadcount[];
   dailyNonMembers: DailyNonMemberCount[];
   altarCall: AltarCallBreakdown;
+  visitors: VisitorsBreakdown;
   baptism: BaptismBreakdown;
   membership: MembershipBreakdown;
   ageGroups: AgeGroupStat[];
 };
 
 const EMPTY_CELL: HeatmapCell = { total: 0, male: 0, female: 0, other: 0 };
-const TOTAL_PAGES = 5;
+const TOTAL_PAGES = 6;
 const CATEGORY_ORDER = ["ADULT", "YOUTH", "CHILDREN", "CAMPUS"] as const;
 const CATEGORY_LABEL: Record<(typeof CATEGORY_ORDER)[number], string> = { ADULT: "Adult", YOUTH: "Youth", CHILDREN: "Children", CAMPUS: "Campus" };
 
@@ -199,7 +201,7 @@ function GenderShareTile({ count, total, tone }: { count: number; total: number;
 }
 
 export function ReportPrintDocument({ report, date }: { report: ReportPrintData; date: string }) {
-  const { verified, dayVerified, heatmap, groupCategory, dailyCategoryVerification, dailyHeadcountGender, headcountDay, headcountRanges, altarCall, baptism, membership, ageGroups, registeredTotal, dailyHighestHeadcount, dailyNonMembers } = report;
+  const { verified, dayVerified, heatmap, groupCategory, dailyCategoryVerification, dailyHeadcountGender, headcountDay, headcountRanges, altarCall, visitors, baptism, membership, ageGroups, registeredTotal, dailyHighestHeadcount, dailyNonMembers } = report;
   const verifiedPct = share(verified.total, registeredTotal);
   const dailyVerified = heatmap.days.map((day) => {
     const cell = heatmap.dayTotals[day] ?? EMPTY_CELL;
@@ -217,6 +219,15 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
   const nonMemberDailyTotal = nonMemberDaily.reduce((sum, day) => sum + day.total, 0);
   const nonMemberDailyPeak = nonMemberDaily.reduce<typeof nonMemberDaily[number] | null>((best, day) => (!best || day.total > best.total ? day : best), null);
   const hasNonMemberDaily = nonMemberDailyTotal > 0;
+  const convertVisitorDays = [...new Set([...altarCall.byDay.map((d) => d.date), ...visitors.byDay.map((d) => d.date)])]
+    .sort()
+    .map((date) => ({
+      date,
+      converts: altarCall.byDay.find((d) => d.date === date) ?? { date, male: 0, female: 0, total: 0 },
+      visitors: visitors.byDay.find((d) => d.date === date) ?? { date, male: 0, female: 0, total: 0 },
+    }));
+  const peakConvertDay = altarCall.byDay.reduce<(typeof altarCall.byDay)[number] | null>((best, day) => (!best || day.total > best.total ? day : best), null);
+  const peakVisitorDay = visitors.byDay.reduce<(typeof visitors.byDay)[number] | null>((best, day) => (!best || day.total > best.total ? day : best), null);
   const peakDailyVerificationDay = dailyCategoryVerification.days.reduce<typeof dailyCategoryVerification.days[number] | null>((best, day) => (!best || day.total > best.total ? day : best), null);
   const peakHeadcountGenderDay = dailyHeadcountGender.reduce<DailyHeadcountGenderRow | null>((best, day) => (!best || day.total > best.total ? day : best), null);
   const headcountGenderTotals = dailyHeadcountGender.reduce((totals, row) => {
@@ -273,7 +284,7 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
     {
       label: "Age & altar call",
       headline: topAgeGroup ? `${topAgeGroup.name} leads` : "Not yet recorded",
-      detail: `${topAgeGroup ? `${topAgeGroup.count.toLocaleString()} verified (${topAgeGroup.percent}%) · ` : ""}${altarCall.total > 0 ? `${altarCall.total.toLocaleString()} altar call responses (${altarCall.male} male / ${altarCall.female} female)` : "Altar call responses not yet recorded"}`,
+      detail: `${topAgeGroup ? `${topAgeGroup.count.toLocaleString()} verified (${topAgeGroup.percent}%) · ` : ""}${altarCall.total > 0 ? `${altarCall.total.toLocaleString()} converts (${altarCall.male}M / ${altarCall.female}F)` : "No converts recorded"}${visitors.total > 0 ? ` · ${visitors.total.toLocaleString()} visitors (${visitors.male}M / ${visitors.female}F)` : ""}`,
     },
   ];
 
@@ -713,7 +724,96 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
       {/* PAGE 5 */}
       <section className="report-sheet">
         <RunningHeader date={date} generatedAt={report.generatedAt} page={5} />
-        <PrintSectionTitle title="Attendance & community" subtitle="Baptism breakdown, altar call responses, membership split, age groups and executive insights" />
+        <PrintSectionTitle title="Converts & visitors" subtitle="Daily altar call responses and visitor counts by gender, with category breakdown" />
+        <div className="mb-3 grid grid-cols-4 gap-2">
+          {[
+            { label: "Total converts", value: altarCall.total, detail: `${altarCall.male}M / ${altarCall.female}F`, tone: "from-emerald-500 to-teal-600" },
+            { label: "Total visitors", value: visitors.total, detail: `${visitors.male}M / ${visitors.female}F`, tone: "from-sky-500 to-blue-600" },
+            { label: "Peak converts", value: peakConvertDay?.total ?? 0, detail: peakConvertDay ? formatShortDate(peakConvertDay.date) : "Not yet recorded", tone: "from-emerald-400 to-emerald-600" },
+            { label: "Peak visitors", value: peakVisitorDay?.total ?? 0, detail: peakVisitorDay ? formatShortDate(peakVisitorDay.date) : "Not yet recorded", tone: "from-blue-400 to-blue-600" },
+          ].map((item) => (
+            <PrintCard key={item.label} className="p-2.5">
+              <p className="text-[7px] font-bold uppercase tracking-[0.12em] text-slate-500">{item.label}</p>
+              <p className="mt-1 flex items-baseline gap-2"><span className={`bg-gradient-to-r ${item.tone} bg-clip-text text-[20px] font-black leading-none tabular-nums text-transparent`}>{item.value.toLocaleString()}</span><span className="text-[7.5px] font-bold tabular-nums text-slate-500">{item.detail}</span></p>
+            </PrintCard>
+          ))}
+        </div>
+
+        <PrintCard className="mb-3 flex min-h-0 flex-1 flex-col p-3">
+          <div className="mb-2 flex items-start justify-between gap-2">
+            <div><h3 className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-800">Daily converts &amp; visitors matrix</h3><p className="mt-0.5 text-[8.5px] text-slate-500">Male and female responses recorded with each headcount message, summed by day.</p></div>
+            <div className="flex shrink-0 items-center gap-1.5 text-[8px] font-bold"><span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700">Converts</span><span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-700">Visitors</span></div>
+          </div>
+          {convertVisitorDays.length === 0 ? <div className="flex flex-1"><EmptyBlock message="No converts or visitors recorded yet." /></div> : (
+            <div className="min-h-0 flex-1">
+              <table className="h-full w-full table-fixed border-separate border-spacing-1" aria-label="Daily converts and visitors by gender matrix">
+                <colgroup><col className="w-[14%]" />{["cM", "cF", "cT", "vM", "vF", "vT"].map((key) => <col key={key} />)}</colgroup>
+                <thead>
+                  <tr className="bg-[#0b1f3a] text-white">
+                    <th scope="col" className="rounded-lg px-2 py-1.5 text-left text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">Day</th>
+                    <th scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-emerald-100">Conv. M</th>
+                    <th scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-emerald-100">Conv. F</th>
+                    <th scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-emerald-100">Conv. total</th>
+                    <th scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">Vis. M</th>
+                    <th scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">Vis. F</th>
+                    <th scope="col" className="rounded-lg px-1 py-1.5 text-center text-[7.5px] font-black uppercase tracking-[0.12em] text-sky-100">Vis. total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {convertVisitorDays.map((day) => (
+                    <tr key={day.date}>
+                      <th scope="row" className="rounded-lg border border-slate-200 bg-gradient-to-r from-white to-slate-50 px-2 py-1.5 text-left align-middle"><span className="block text-[9.5px] font-bold text-slate-900">{formatShortDate(day.date)}</span><span className="mt-0.5 block text-[7px] font-semibold text-slate-400">{formatLongDate(day.date).split(",")[0]}</span></th>
+                      <td className="rounded-lg border border-emerald-100 bg-emerald-50/50 px-1 py-1.5 text-center align-middle text-[12px] font-black tabular-nums text-sky-700">{day.converts.male}</td>
+                      <td className="rounded-lg border border-emerald-100 bg-emerald-50/50 px-1 py-1.5 text-center align-middle text-[12px] font-black tabular-nums text-rose-600">{day.converts.female}</td>
+                      <td className="rounded-lg bg-gradient-to-b from-[#065f46] to-[#0b1f3a] px-1 py-1.5 text-center align-middle text-[12px] font-black tabular-nums text-white">{day.converts.total}</td>
+                      <td className="rounded-lg border border-sky-100 bg-sky-50/50 px-1 py-1.5 text-center align-middle text-[12px] font-black tabular-nums text-sky-700">{day.visitors.male}</td>
+                      <td className="rounded-lg border border-sky-100 bg-sky-50/50 px-1 py-1.5 text-center align-middle text-[12px] font-black tabular-nums text-rose-600">{day.visitors.female}</td>
+                      <td className="rounded-lg bg-gradient-to-b from-[#0b1f3a] to-[#1d4ed8] px-1 py-1.5 text-center align-middle text-[12px] font-black tabular-nums text-white">{day.visitors.total}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td className="rounded-lg bg-[#0b1f3a] px-2 py-1.5 text-left text-[7.5px] font-black uppercase tracking-[0.1em] text-sky-200">All days</td>
+                    <td className="rounded-lg bg-[#0b1f3a] px-1 py-1.5 text-center text-[12px] font-black tabular-nums text-sky-200">{altarCall.male}</td>
+                    <td className="rounded-lg bg-[#0b1f3a] px-1 py-1.5 text-center text-[12px] font-black tabular-nums text-rose-200">{altarCall.female}</td>
+                    <td className="rounded-lg bg-[#0b1f3a] px-1 py-1.5 text-center text-[12px] font-black tabular-nums text-white">{altarCall.total}</td>
+                    <td className="rounded-lg bg-[#0b1f3a] px-1 py-1.5 text-center text-[12px] font-black tabular-nums text-sky-200">{visitors.male}</td>
+                    <td className="rounded-lg bg-[#0b1f3a] px-1 py-1.5 text-center text-[12px] font-black tabular-nums text-rose-200">{visitors.female}</td>
+                    <td className="rounded-lg bg-[#0b1f3a] px-1 py-1.5 text-center text-[12px] font-black tabular-nums text-white">{visitors.total}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+        </PrintCard>
+
+        <div className="grid grid-cols-2 gap-3">
+          {[
+            { title: "Converts by category", icon: Flame, breakdown: altarCall, tone: "text-emerald-600" },
+            { title: "Visitors by category", icon: UserPlus, breakdown: visitors, tone: "text-sky-600" },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <PrintCard key={item.title} className="p-3">
+                <div className="flex items-center justify-between gap-2"><h3 className="flex items-center gap-1.5 text-[9.5px] font-black uppercase tracking-[0.12em] text-slate-800"><Icon className={`h-3 w-3 ${item.tone}`} aria-hidden="true" />{item.title}</h3><span className="text-[8px] font-bold tabular-nums text-slate-500">{item.breakdown.total.toLocaleString()} total</span></div>
+                <div className="mt-2 grid grid-cols-2 gap-1.5">
+                  {CATEGORY_ORDER.map((key) => {
+                    const totals = item.breakdown.byCategory[key];
+                    return <div key={key} className="rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1.5"><p className="flex items-center justify-between text-[7.5px] font-bold uppercase tracking-[0.08em] text-slate-500">{CATEGORY_LABEL[key]}<span className="text-[9px] text-slate-900">{totals.total.toLocaleString()}</span></p><p className="mt-0.5 text-[7.5px] font-medium text-slate-500">M <strong className="text-blue-700">{totals.male}</strong> · F <strong className="text-rose-600">{totals.female}</strong></p></div>;
+                  })}
+                </div>
+              </PrintCard>
+            );
+          })}
+        </div>
+        <SheetFooter page={5} />
+      </section>
+
+      {/* PAGE 6 */}
+      <section className="report-sheet">
+        <RunningHeader date={date} generatedAt={report.generatedAt} page={6} />
+        <PrintSectionTitle title="Attendance & community" subtitle="Baptism breakdown, membership split, age groups and executive insights" />
         <PrintCard className="mb-3 p-3">
           <div className="flex items-start justify-between gap-2">
             <div><h3 className="flex items-center gap-1.5 text-[9.5px] font-black uppercase tracking-[0.12em] text-slate-800"><Droplets className="h-3 w-3 text-sky-600" aria-hidden="true" />Baptism breakdown</h3><p className="mt-0.5 text-[8px] text-slate-500">Male and female baptisms recorded for each category.</p></div>
@@ -739,27 +839,7 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
             </div>
           )}
         </PrintCard>
-        <div className="grid grid-cols-3 items-stretch gap-3">
-          <PrintCard className="flex flex-col p-3.5">
-            <div className="flex items-start justify-between gap-2">
-              <div><h3 className="flex items-center gap-1.5 text-[9.5px] font-black uppercase tracking-[0.12em] text-slate-800"><Flame className="h-3 w-3 text-orange-500" aria-hidden="true" />Altar call breakdown</h3><p className="mt-0.5 text-[8px] leading-snug text-slate-500">Male and female responses recorded across headcount messages.</p></div>
-              <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[8px] font-bold text-emerald-700">{altarCall.total.toLocaleString()} total</span>
-            </div>
-            <div className="mt-2 flex flex-1 flex-col space-y-2">
-              <GenderTiles male={altarCall.male} female={altarCall.female} total={altarCall.total} />
-              <div className="grid grid-cols-2 gap-1.5">
-                {CATEGORY_ORDER.map((key) => {
-                  const totals = altarCall.byCategory[key];
-                  return <div key={key} className="rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1.5"><p className="flex items-center justify-between text-[7.5px] font-bold uppercase tracking-[0.08em] text-slate-500">{CATEGORY_LABEL[key]}<span className="text-[9px] text-slate-900">{totals.total}</span></p><p className="mt-0.5 text-[7.5px] font-medium text-slate-500">M <strong className="text-blue-700">{totals.male}</strong> · F <strong className="text-rose-600">{totals.female}</strong></p></div>;
-                })}
-              </div>
-              {altarCall.byDay.length > 0 && (
-                <div className="space-y-1">{altarCall.byDay.map((day) => <div key={day.date} className="flex items-center justify-between rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1 text-[8px] font-semibold tabular-nums text-slate-600"><span>{formatShortDate(day.date)}</span><span className="flex items-center gap-2"><span className="text-blue-700">M {day.male}</span><span className="text-rose-600">F {day.female}</span><strong className="text-slate-900">{day.total}</strong></span></div>)}</div>
-              )}
-              <div className="mt-auto flex items-start gap-1.5 rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-2 text-[7.5px] leading-relaxed text-slate-500"><ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" /><span>{altarCall.total > 0 ? "Altar call totals are summed from male and female responses recorded with each headcount entry." : "Altar call responses are captured with headcount entries and will appear here once recorded."}</span></div>
-            </div>
-          </PrintCard>
-
+        <div className="mt-3 grid grid-cols-2 items-stretch gap-3">
           <PrintCard className="flex flex-col p-3.5">
             <div className="flex items-start justify-between gap-2">
               <div><h3 className="flex items-center gap-1.5 text-[9.5px] font-black uppercase tracking-[0.12em] text-slate-800"><Users className="h-3 w-3 text-sky-600" aria-hidden="true" />Members vs Non-Members</h3><p className="mt-0.5 text-[8px] leading-snug text-slate-500">All roles except Non-Member grouped as Members.</p></div>
@@ -831,7 +911,7 @@ export function ReportPrintDocument({ report, date }: { report: ReportPrintData;
             ))}
           </div>
         </PrintCard>
-        <SheetFooter page={5} />
+        <SheetFooter page={6} />
       </section>
     </div>
   );

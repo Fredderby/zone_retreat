@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, BookUser, CalendarDays, CheckCircle2, ClipboardList, Droplets, Flame, Hash, HeartHandshake, LoaderCircle, MessageSquare, Pencil, Search, Sparkles, Trash2, User, Users, X } from "lucide-react";
+import { BadgeCheck, BookUser, CalendarDays, CheckCircle2, ClipboardList, Droplets, Flame, Hash, HeartHandshake, LoaderCircle, MessageSquare, Pencil, Search, Sparkles, Trash2, User, UserPlus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { BaptismForm } from "./baptism-form";
 import { MobileBadge, MobileCard, MobileCardList, MobileCardState } from "@/components/features/common/mobile-cards";
@@ -14,16 +14,16 @@ import { queryKeys } from "@/lib/query/keys";
 
 type Entry = {
   id: string; category: HeadcountCategory; date: string; session: string; message: string; dayLabel: string; messageNumber: string;
-  maleCount: number; femaleCount: number; altarCallMale: number; altarCallFemale: number; strikingTestimony: string | null;
+  maleCount: number; femaleCount: number; altarCallMale: number; altarCallFemale: number; visitorMale: number; visitorFemale: number; strikingTestimony: string | null;
 };
-type Totals = { male: number; female: number; altarMale: number; altarFemale: number; entries: number };
+type Totals = { male: number; female: number; altarMale: number; altarFemale: number; visitorMale: number; visitorFemale: number; entries: number };
 type Peak = { total: number; male: number; female: number; date: string; session: string; message: string; dayLabel: string; messageNumber: string };
 type Peaks = Record<HeadcountCategory, Peak | null>;
 
 const EMPTY_PEAKS: Peaks = { ADULT: null, YOUTH: null, CHILDREN: null, CAMPUS: null };
 const CATEGORY_ICONS: Record<HeadcountCategory, typeof User> = { ADULT: Users, YOUTH: User, CHILDREN: HeartHandshake, CAMPUS: BookUser };
 
-const emptyCounts = { male: "", female: "", altarMale: "", altarFemale: "" };
+const emptyCounts = { male: "", female: "", altarMale: "", altarFemale: "", visitorMale: "", visitorFemale: "" };
 
 function FieldLabel({ icon: Icon, label }: { icon: typeof User; label: string }) {
   return <span className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500"><span className="flex h-5 w-5 items-center justify-center rounded-md bg-sky-50 text-sky-600"><Icon className="h-3 w-3" /></span>{label}<span className="text-red-500" aria-hidden="true">*</span></span>;
@@ -62,6 +62,7 @@ export function HeadcountCards({
       ) : rows.map((row) => {
         const total = row.maleCount + row.femaleCount;
         const altarTotal = row.altarCallMale + row.altarCallFemale;
+        const visitorTotal = (row.visitorMale ?? 0) + (row.visitorFemale ?? 0);
         return (
           <MobileCard
             key={row.id}
@@ -76,6 +77,9 @@ export function HeadcountCards({
               { label: "Altar M", value: row.altarCallMale.toLocaleString() },
               { label: "Altar F", value: row.altarCallFemale.toLocaleString() },
               { label: "Altar total", value: <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-700">{altarTotal.toLocaleString()}</span> },
+              { label: "Visitors M", value: (row.visitorMale ?? 0).toLocaleString() },
+              { label: "Visitors F", value: (row.visitorFemale ?? 0).toLocaleString() },
+              { label: "Visitors total", value: <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-bold tabular-nums text-sky-700">{visitorTotal.toLocaleString()}</span> },
               { label: "Striking testimony", value: row.strikingTestimony ? <span className="inline-flex items-start gap-1.5"><Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-500" aria-hidden="true" />{row.strikingTestimony}</span> : <span className="text-slate-400">—</span>, breakAll: true },
             ]}
             actions={canWrite ? (
@@ -131,14 +135,14 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
   });
 
   const rows = query.data?.rows ?? [];
-  const totals: Totals = query.data?.totals ?? { male: 0, female: 0, altarMale: 0, altarFemale: 0, entries: 0 };
+  const totals: Totals = query.data?.totals ?? { male: 0, female: 0, altarMale: 0, altarFemale: 0, visitorMale: 0, visitorFemale: 0, entries: 0 };
   const peaks: Peaks = query.data?.peaks ?? EMPTY_PEAKS;
   const attendanceTotal = totals.male + totals.female;
   const altarTotal = totals.altarMale + totals.altarFemale;
 
   const selectedDay = selectedOption?.dayLabel ?? "";
-  const completed = [selectedOption, counts.male, counts.female, counts.altarMale, counts.altarFemale, testimony].filter(Boolean).length;
-  const progressPercent = Math.round((completed / 6) * 100);
+  const completed = [selectedOption, counts.male, counts.female, counts.altarMale, counts.altarFemale, counts.visitorMale, counts.visitorFemale, testimony].filter(Boolean).length;
+  const progressPercent = Math.round((completed / 8) * 100);
 
   function resetForm() { setMessageId(""); setCounts(emptyCounts); setTestimony(""); setEditingId(null); setError(null); }
   function switchCategory(next: HeadcountCategory) { setTab("headcount"); setCategory(next); resetForm(); }
@@ -151,7 +155,7 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
     const option = HEADCOUNT_MESSAGES[row.category].find((candidate) => candidate.session === row.session && candidate.message === row.message && candidate.messageNumber === row.messageNumber && candidate.dayLabel === row.dayLabel);
     setCategory(row.category);
     setMessageId(option?.id ?? "");
-    setCounts({ male: String(row.maleCount), female: String(row.femaleCount), altarMale: String(row.altarCallMale), altarFemale: String(row.altarCallFemale) });
+    setCounts({ male: String(row.maleCount), female: String(row.femaleCount), altarMale: String(row.altarCallMale), altarFemale: String(row.altarCallFemale), visitorMale: String(row.visitorMale ?? 0), visitorFemale: String(row.visitorFemale ?? 0) });
     setTestimony(row.strikingTestimony ?? "");
     setEditingId(row.id);
     setError(null);
@@ -173,6 +177,8 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
       femaleCount: counts.female === "" ? -1 : Number(counts.female),
       altarCallMale: counts.altarMale === "" ? -1 : Number(counts.altarMale),
       altarCallFemale: counts.altarFemale === "" ? -1 : Number(counts.altarFemale),
+      visitorMale: counts.visitorMale === "" ? -1 : Number(counts.visitorMale),
+      visitorFemale: counts.visitorFemale === "" ? -1 : Number(counts.visitorFemale),
       strikingTestimony: testimony.trim() ? testimony.trim() : null,
     };
     const parsed = headcountEntrySchema.safeParse(payload);
@@ -279,6 +285,8 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
             <label className="group/field block"><FieldLabel icon={Users} label={`${singular} Female`} /><input type="number" inputMode="numeric" min={0} step={1} value={counts.female} onChange={(event) => setCounts((c) => ({ ...c, female: event.target.value }))} placeholder="0" required className="premium-input h-12 w-full px-4 text-sm font-semibold shadow-sm transition group-focus-within/field:border-sky-300" /></label>
             <label className="group/field block"><FieldLabel icon={Flame} label="Altar Call Male" /><input type="number" inputMode="numeric" min={0} step={1} value={counts.altarMale} onChange={(event) => setCounts((c) => ({ ...c, altarMale: event.target.value }))} placeholder="0" required className="premium-input h-12 w-full px-4 text-sm font-semibold shadow-sm transition group-focus-within/field:border-sky-300" /></label>
             <label className="group/field block"><FieldLabel icon={Flame} label="Altar Call Female" /><input type="number" inputMode="numeric" min={0} step={1} value={counts.altarFemale} onChange={(event) => setCounts((c) => ({ ...c, altarFemale: event.target.value }))} placeholder="0" required className="premium-input h-12 w-full px-4 text-sm font-semibold shadow-sm transition group-focus-within/field:border-sky-300" /></label>
+            <label className="group/field block"><FieldLabel icon={UserPlus} label="Visitors Male" /><input type="number" inputMode="numeric" min={0} step={1} value={counts.visitorMale} onChange={(event) => setCounts((c) => ({ ...c, visitorMale: event.target.value }))} placeholder="0" required className="premium-input h-12 w-full px-4 text-sm font-semibold shadow-sm transition group-focus-within/field:border-sky-300" /></label>
+            <label className="group/field block"><FieldLabel icon={UserPlus} label="Visitors Female" /><input type="number" inputMode="numeric" min={0} step={1} value={counts.visitorFemale} onChange={(event) => setCounts((c) => ({ ...c, visitorFemale: event.target.value }))} placeholder="0" required className="premium-input h-12 w-full px-4 text-sm font-semibold shadow-sm transition group-focus-within/field:border-sky-300" /></label>
 
             <label className="group/field block sm:col-span-2">
               <span className="mb-2 flex items-center justify-between gap-2"><span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500"><span className="flex h-5 w-5 items-center justify-center rounded-md bg-sky-50 text-sky-600"><Sparkles className="h-3 w-3" /></span>Striking testimony <span className="font-semibold normal-case tracking-normal text-slate-400">(optional)</span></span><span className={`text-[11px] font-bold tabular-nums ${testimony.length >= 50 ? "text-red-600" : "text-slate-400"}`}>{testimony.length}/50</span></span>
@@ -287,8 +295,8 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
           </div>
 
           <div className="mt-5">
-            <div className="mb-2 flex items-center justify-between gap-3 text-[11px]"><span className="font-semibold text-slate-500">Entry progress</span><strong className="font-bold text-slate-700" aria-live="polite">{completed}/6 · {progressPercent}%</strong></div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 shadow-inner" role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} aria-label="Headcount entry progress"><div className={`h-full rounded-full transition-[width] duration-500 ${completed === 6 ? "bg-gradient-to-r from-emerald-400 to-teal-500" : "bg-gradient-to-r from-sky-400 to-blue-600"}`} style={{ width: `${progressPercent}%` }} /></div>
+            <div className="mb-2 flex items-center justify-between gap-3 text-[11px]"><span className="font-semibold text-slate-500">Entry progress</span><strong className="font-bold text-slate-700" aria-live="polite">{completed}/8 · {progressPercent}%</strong></div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 shadow-inner" role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} aria-label="Headcount entry progress"><div className={`h-full rounded-full transition-[width] duration-500 ${completed === 8 ? "bg-gradient-to-r from-emerald-400 to-teal-500" : "bg-gradient-to-r from-sky-400 to-blue-600"}`} style={{ width: `${progressPercent}%` }} /></div>
           </div>
 
           {error && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{error}</p>}
@@ -324,7 +332,7 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
       />
 
       <div className="executive-table-wrap hidden 2xl:block">
-        <table className="executive-table min-w-[1080px]">
+        <table className="executive-table min-w-[1280px]">
           <thead><tr>
             <th className="p-3 text-left" scope="col">Day</th>
             <th className="p-3 text-left" scope="col">Session / Message</th>
@@ -334,11 +342,14 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
             <th className="p-3 text-right" scope="col">Altar M</th>
             <th className="p-3 text-right" scope="col">Altar F</th>
             <th className="p-3 text-right" scope="col">Altar Total</th>
+            <th className="p-3 text-right" scope="col">Visitors M</th>
+            <th className="p-3 text-right" scope="col">Visitors F</th>
+            <th className="p-3 text-right" scope="col">Visitors Total</th>
             <th className="p-3 text-left" scope="col">Striking testimony</th>
             {canWrite && <th className="p-3 text-right" scope="col">Actions</th>}
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {!rows.length ? <tr><td colSpan={canWrite ? 10 : 9} className="table-empty">{query.isLoading ? <LoaderCircle className="mx-auto h-5 w-5 animate-spin" /> : query.isError ? "Headcount could not be loaded." : `No ${singular} Headcount entries yet. Record the first message above.`}</td></tr> : rows.map((row) => (
+            {!rows.length ? <tr><td colSpan={canWrite ? 13 : 12} className="table-empty">{query.isLoading ? <LoaderCircle className="mx-auto h-5 w-5 animate-spin" /> : query.isError ? "Headcount could not be loaded." : `No ${singular} Headcount entries yet. Record the first message above.`}</td></tr> : rows.map((row) => (
               <tr key={row.id} className="hover:bg-slate-50">
                 <td className="whitespace-nowrap p-3"><span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700">{row.dayLabel}</span></td>
                 <td className="min-w-[260px] p-3"><p className="text-xs font-bold uppercase tracking-[0.06em] text-slate-400">{row.session} · {row.messageNumber}</p><p className="mt-1 break-words text-sm font-semibold leading-5 text-slate-900">{row.message}</p></td>
@@ -348,12 +359,15 @@ export function HeadcountClient({ canWrite }: { canWrite: boolean }) {
                 <td className="p-3 text-right tabular-nums text-slate-600">{row.altarCallMale.toLocaleString()}</td>
                 <td className="p-3 text-right tabular-nums text-slate-600">{row.altarCallFemale.toLocaleString()}</td>
                 <td className="p-3 text-right"><span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-bold tabular-nums text-amber-700">{(row.altarCallMale + row.altarCallFemale).toLocaleString()}</span></td>
+                <td className="p-3 text-right tabular-nums text-slate-600">{(row.visitorMale ?? 0).toLocaleString()}</td>
+                <td className="p-3 text-right tabular-nums text-slate-600">{(row.visitorFemale ?? 0).toLocaleString()}</td>
+                <td className="p-3 text-right"><span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold tabular-nums text-sky-700">{((row.visitorMale ?? 0) + (row.visitorFemale ?? 0)).toLocaleString()}</span></td>
                 <td className="max-w-[240px] p-3 text-xs leading-5 text-slate-600">{row.strikingTestimony ? <span className="inline-flex items-start gap-1.5"><Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-500" />{row.strikingTestimony}</span> : <span className="text-slate-400">—</span>}</td>
                 {canWrite && <td className="whitespace-nowrap p-3 text-right"><button type="button" onClick={() => startEdit(row)} className="executive-table-action"><Pencil className="mr-1.5 h-3.5 w-3.5" />Edit</button> <button type="button" onClick={() => setDeleteTarget(row)} aria-label={`Delete ${row.message}`} className="ml-1 inline-flex min-h-11 items-center justify-center rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-bold text-red-700 shadow-sm transition hover:bg-red-50"><Trash2 className="h-4 w-4" /></button></td>}
               </tr>
             ))}
           </tbody>
-          {rows.length > 0 && <tfoot><tr className="border-t-2 border-sky-100 bg-sky-50/70 font-bold text-slate-900"><td className="p-3 text-xs uppercase tracking-wide" colSpan={2}>Totals · {singular}</td><td className="p-3 text-right tabular-nums">{totals.male.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{totals.female.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{attendanceTotal.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{totals.altarMale.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{totals.altarFemale.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{altarTotal.toLocaleString()}</td><td className="p-3 text-xs font-medium text-slate-500" colSpan={canWrite ? 2 : 1}>{totals.entries} sessions recorded</td></tr></tfoot>}
+          {rows.length > 0 && <tfoot><tr className="border-t-2 border-sky-100 bg-sky-50/70 font-bold text-slate-900"><td className="p-3 text-xs uppercase tracking-wide" colSpan={2}>Totals · {singular}</td><td className="p-3 text-right tabular-nums">{totals.male.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{totals.female.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{attendanceTotal.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{totals.altarMale.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{totals.altarFemale.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{altarTotal.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{totals.visitorMale.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{totals.visitorFemale.toLocaleString()}</td><td className="p-3 text-right tabular-nums">{(totals.visitorMale + totals.visitorFemale).toLocaleString()}</td><td className="p-3 text-xs font-medium text-slate-500" colSpan={canWrite ? 2 : 1}>{totals.entries} sessions recorded</td></tr></tfoot>}
         </table>
       </div>
 

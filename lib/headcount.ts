@@ -19,12 +19,14 @@ export const headcountEntrySchema = z.object({
   femaleCount: countField,
   altarCallMale: countField,
   altarCallFemale: countField,
+  visitorMale: countField.default(0),
+  visitorFemale: countField.default(0),
   strikingTestimony: z.string().trim().max(50, "Striking testimony must be 50 characters or fewer.").optional().nullable(),
 });
 
 export type HeadcountEntryInput = z.infer<typeof headcountEntrySchema>;
 
-export function validateHeadcountMessage(input: HeadcountEntryInput): string | null {
+export function validateHeadcountMessage(input: z.input<typeof headcountEntrySchema>): string | null {
   const option = findHeadcountMessage(input.category, { session: input.session, message: input.message, messageNumber: input.messageNumber, dayLabel: input.dayLabel });
   return option ? null : "Select a message from this category’s programme.";
 }
